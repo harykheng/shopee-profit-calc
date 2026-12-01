@@ -314,9 +314,9 @@ export interface XtraChoice {
   large: boolean
 }
 
-/** Isian XTRA untuk simulatePrice / simulateAdGroup. */
-export function xtraInputs(c: XtraChoice): { xtra: boolean; xtraRate: number; xtraCap: number | null } {
-  const r = xtraRateOf(findXtraCategory(c.category), c.large)
+/** Isian XTRA untuk simulatePrice / simulateAdGroup. `discount` = selisih tarif toko (pecahan). */
+export function xtraInputs(c: XtraChoice, discount = 0): { xtra: boolean; xtraRate: number; xtraCap: number | null } {
+  const r = xtraRateOf(findXtraCategory(c.category), c.large, discount)
   return { xtra: c.on, xtraRate: r.rate, xtraCap: r.cap }
 }
 
@@ -332,15 +332,20 @@ export function XtraPicker({
   onChange,
   name,
   compact,
+  discount = 0,
 }: {
   value: XtraChoice
   onChange: (next: XtraChoice) => void
   /** Nama produk untuk label aksesibilitas (Grup iklan: satu pemilih per baris). */
   name?: string
   compact?: boolean
+  /** Selisih tarif toko dari tabel Shopee (pecahan, Akun → Pengaturan hitungan). */
+  discount?: number
 }) {
   const cat = findXtraCategory(value.category)
-  const rate = xtraRateOf(cat, value.large)
+  const rate = xtraRateOf(cat, value.large, discount)
+  const pctOf = (c: NonNullable<typeof cat>, large: boolean) => decimal(xtraRateOf(c, large, discount).rate * 100)
+  const tablePct = cat ? (value.large ? cat.pctLarge : cat.pct) : null
   const suffix = name ? ` ${name}` : ''
   return (
     <div className="space-y-2">
@@ -367,7 +372,7 @@ export function XtraPicker({
               <optgroup key={g.group} label={g.group}>
                 {g.items.map((c) => (
                   <option key={c.key} value={c.key} title={c.detail ?? undefined}>
-                    {xtraCategoryLabel(c)} ({decimal(value.large ? c.pctLarge : c.pct)}%)
+                    {xtraCategoryLabel(c)} ({pctOf(c, value.large)}%)
                   </option>
                 ))}
               </optgroup>
@@ -382,14 +387,26 @@ export function XtraPicker({
                 className="h-5 w-5"
               />
               <span>
-                Produk ukuran khusus <span className="num text-ink-3">({decimal(cat.pctLarge)}%)</span>
+                Produk ukuran khusus <span className="num text-ink-3">({pctOf(cat, true)}%)</span>
               </span>
             </label>
+          )}
+          {cat && !compact && (
+            <p className="text-sm text-ink-3">
+              Ukuran khusus: berat 5 kg atau lebih, atau panjang/lebar/tinggi 60 cm atau lebih, atau volume 20.000 cm³
+              atau lebih.
+            </p>
           )}
           {!compact && (
             <p className="text-sm text-ink-3">
               {cat ? (
                 <>
+                  {discount > 0 && tablePct !== null && (
+                    <>
+                      Tabel Shopee {decimal(tablePct)}% − {decimal(discount * 100)} poin selisih tarif tokomu (Akun →
+                      Pengaturan hitungan).{' '}
+                    </>
+                  )}
                   Maks {formatRupiah(rate.cap ?? 0)} per barang. Sesuai {XTRA_RATES_LABEL}.
                 </>
               ) : (

@@ -67,6 +67,19 @@ describe('biaya XTRA', () => {
     expect(xtraFeeFor(2_000_000, xtraRateOf(null, false))).toBeCloseTo(80_000)
   })
 
+  it('selisih tarif toko: Perawatan Tubuh 9% − 1,5 poin = 7,5% (pesanan asli Rp5.400 dari Rp72.000)', () => {
+    const tubuh = findXtraCategory('perawatan-kecantikan-perawatan-tubuh')
+    expect(tubuh).toMatchObject({ code: 'E', pct: 9 })
+    const r = xtraRateOf(tubuh, false, 0.015)
+    expect(r).toEqual({ rate: 0.075, cap: XTRA_CAP })
+    expect(xtraFeeFor(72_000, r)).toBeCloseTo(5_400, 6)
+    // Ukuran khusus ikut turun; batas tetap.
+    expect(xtraRateOf(tubuh, true, 0.015)).toEqual({ rate: 0.095, cap: XTRA_CAP_LARGE })
+    // Tidak pernah di bawah 0; perkiraan lama 4% (tanpa kategori) tidak ikut dikurangi.
+    expect(xtraRateOf(findXtraCategory('audio-amplifier-mixer'), false, 0.5).rate).toBe(0)
+    expect(xtraRateOf(null, false, 0.015).rate).toBe(XTRA_FEE_RATE)
+  })
+
   it('ukuran biasa maks Rp60.000, ukuran khusus maks Rp80.000 per barang', () => {
     expect(xtraRateOf(wajah, false)).toEqual({ rate: 0.09, cap: XTRA_CAP })
     expect(xtraRateOf(wajah, true)).toEqual({ rate: 0.11, cap: XTRA_CAP_LARGE })

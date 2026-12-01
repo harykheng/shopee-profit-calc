@@ -233,7 +233,11 @@ export async function fetchStoreSettings(storeId: number): Promise<StoreSettings
   ) as StoreSettingsRow | null
 }
 
-export async function saveStoreSettings(storeId: number, v: SettingsPercent) {
+/**
+ * Simpan pengaturan toko. Selisih tarif XTRA hanya dikirim kalau bukan 0 atau kolomnya sudah ada
+ * (`xtraColumn`), supaya toko yang belum menjalankan SQL 20261201010000 tetap bisa menyimpan yang lain.
+ */
+export async function saveStoreSettings(storeId: number, v: SettingsPercent, xtraColumn = false) {
   check(
     await supabase.from('store_settings').upsert(
       {
@@ -241,6 +245,7 @@ export async function saveStoreSettings(storeId: number, v: SettingsPercent) {
         ads_target_profit_pct: v.adsTargetProfitPct,
         price_target_margin_pct: v.priceTargetMarginPct,
         return_recovery_pct: v.returnRecoveryPct,
+        ...(xtraColumn || v.xtraDiscountPct !== 0 ? { xtra_discount_pct: v.xtraDiscountPct } : {}),
       },
       { onConflict: 'store_id' },
     ),

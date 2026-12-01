@@ -68,6 +68,15 @@ describe('productFeeComponents', () => {
     // Kunci yang tidak dikenal (tabel diganti) → perkiraan lama.
     expect(m.get('lama')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
   })
+
+  it('selisih tarif XTRA toko ikut mengurangi persen kategori', () => {
+    const m = productFeeComponents(
+      [product('Sabun', { admin_pct: 8.25, xtra: true, xtra_category: 'perawatan-kecantikan-perawatan-tubuh' })],
+      cats,
+      0.015,
+    )
+    expect(m.get('sabun')).toBeCloseTo(0.0825 + 0.075)
+  })
   it('XTRA kosong dianggap ikut (sama dengan bawaan Simulasi)', () => {
     expect(productFeeComponents([product('X', { admin_pct: 5 })], cats).get('x')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
   })

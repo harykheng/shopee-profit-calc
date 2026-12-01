@@ -1,9 +1,10 @@
-// Pengaturan hitungan per toko (halaman Akun): target untung dan nasib barang retur.
+// Pengaturan hitungan per toko (halaman Akun): target untung, nasib barang retur, selisih tarif XTRA.
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, ErrorBox, Spinner } from '../components/ui'
 import { fetchStoreSettings, saveStoreSettings } from '../lib/api'
 import {
   DEFAULT_SETTINGS,
+  MAX_XTRA_DISCOUNT_PCT,
   resolveSettings,
   settingsToPercent,
   validateSettings,
@@ -31,6 +32,8 @@ export function StoreSettingsCard({
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  // Kolom selisih XTRA sudah ada di database (SQL 20261201010000); belum ada → hanya dikirim kalau bukan 0.
+  const [xtraColumn, setXtraColumn] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -41,6 +44,7 @@ export function StoreSettingsCard({
       .then((row) => {
         if (cancelled) return
         const v = settingsToPercent(resolveSettings(row))
+        setXtraColumn(Boolean(row && 'xtra_discount_pct' in row))
         setValues(v)
         setSaved(v)
       })
@@ -62,7 +66,8 @@ export function StoreSettingsCard({
     if (problem) return
     setBusy(true)
     try {
-      await saveStoreSettings(storeId, next)
+      await saveStoreSettings(storeId, next, xtraColumn)
+      if (next.xtraDiscountPct !== 0) setXtraColumn(true)
       setValues(next)
       setSaved(next)
       setDone(true)
@@ -125,6 +130,18 @@ export function StoreSettingsCard({
                 onCommit={(v) => set({ returnRecoveryPct: v ?? DEFAULT_PERCENT.returnRecoveryPct })}
                 ariaLabel="Barang retur yang bisa dijual lagi (persen)"
                 suffix="%"
+                disabled={readOnly}
+              />
+            </Field>
+            <Field
+              label="Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee"
+              hint={`Dalam poin persen. Cek satu pesanan: Seller Centre → Pesanan Saya → Periksa Rincian → Informasi Pembayaran, lalu bandingkan Biaya Gratis Ongkir XTRA dengan harga produknya. Contoh: tabel Shopee Perawatan Tubuh 9%, di pesananmu 7,5% → isi 1,5. Berlaku untuk semua kategori XTRA di Simulasi Harga dan halaman Iklan. Bawaan 0 (sama dengan tabel), maks ${MAX_XTRA_DISCOUNT_PCT}.`}
+            >
+              <DecimalInput
+                value={values.xtraDiscountPct}
+                onCommit={(v) => set({ xtraDiscountPct: v ?? DEFAULT_PERCENT.xtraDiscountPct })}
+                ariaLabel="Selisih tarif Gratis Ongkir XTRA (poin persen)"
+                suffix="poin"
                 disabled={readOnly}
               />
             </Field>

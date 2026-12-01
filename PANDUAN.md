@@ -558,7 +558,7 @@ hilang.
 | Kolom | Isi | Bawaan |
 |---|---|---|
 | **HPP per unit jual** | Modal per 1 unit yang dijual di Shopee. Paket/bundling: HPP per paket. | – |
-| **Harga jual** | Harga jual per unit/paket. **Kosongkan** untuk melihat saran harga dari modal (lihat di bawah). | – |
+| **Harga jual** | Harga jual per unit/paket **setelah diskon dan voucher yang kamu tanggung** (Shopee menghitung biaya admin dan XTRA dari harga ini). **Kosongkan** untuk melihat saran harga dari modal (lihat di bawah). | – |
 | **Biaya admin** | Persen biaya admin kategori produk itu (boleh pakai koma, mis. 8,25) | 8,25% |
 | **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini. Lalu **pilih kategori produk** di daftar bawahnya (lihat [Biaya Gratis Ongkir XTRA per kategori](#biaya-gratis-ongkir-xtra-per-kategori)). Belum dipilih = perkiraan lama 4%. | dicentang, kategori belum dipilih |
 | **Biaya tambahan** | Tombol **+ Tambah biaya lain** untuk biaya di luar daftar ini (mis. komisi affiliate, cashback, biaya layanan). Tiap baris diberi nama dan dipilih **%** (dari harga jual) atau **Rp** (per order). Diingat di browser ini untuk semua produk di toko itu; tidak ikut tombol *Simpan untuk produk ini*. Hanya di simulasi satu produk. | kosong |
@@ -635,7 +635,8 @@ Gratis Ongkir XTRA **berbeda per kategori produk**, bukan lagi 4% untuk semua:
 Cara pakai: centang **Ikut Gratis Ongkir XTRA**, lalu pilih kategori produkmu di daftar di bawahnya.
 Daftarnya dikelompokkan per kategori utama Shopee (mis. *Perawatan & Kecantikan → Perawatan Wajah*),
 persennya tertulis di setiap pilihan. Beberapa sub kategori punya lebih dari satu tarif; pilihannya
-diberi nama jenis produk (mis. *Perawatan Diri: Popok Dewasa…*). Kalau produkmu **ukuran khusus**,
+diberi nama jenis produk (mis. *Perawatan Diri: Popok Dewasa…*). Kalau produkmu **ukuran khusus**
+(berat 5 kg atau lebih, atau panjang/lebar/tinggi 60 cm atau lebih, atau volume 20.000 cm³ atau lebih),
 centang **Produk ukuran khusus**. Rincian per order langsung memakai persen dan batas yang benar,
 begitu juga saran harga dari modal.
 
@@ -646,6 +647,14 @@ sama ada di setiap baris **Grup iklan**.
 Tarif diambil dari Seller Centre → Pusat Edukasi Penjual, artikel *Kategori Produk Gratis Ongkir
 XTRA*. Penjual **Shopee Mall** sampai 31 Desember 2026 masih memakai tarif lama, jadi hasilnya sedikit
 lebih tinggi dari kenyataan sampai tanggal itu.
+
+**Tarif di pesananmu lebih rendah dari tabel?** Bisa terjadi: ada toko yang dipotong lebih kecil dari
+tabel Shopee (contoh: Perawatan Tubuh di tabel 9%, di pesanan 7,5%). Cek satu pesanan di Seller Centre →
+**Pesanan Saya → Periksa Rincian → Informasi Pembayaran**: bagi **Biaya Gratis Ongkir XTRA** dengan harga
+produknya (Rp5.400 ÷ Rp72.000 = 7,5%). Selisihnya dengan tabel (9 − 7,5 = **1,5**) diisi di **Akun →
+Pengaturan hitungan → Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee**. Semua kategori
+di Simulasi dan halaman Iklan langsung ikut turun, dan di bawah pilihan kategori tertulis
+"Tabel Shopee 9% − 1,5 poin". Perkiraan 4% untuk produk yang kategorinya belum dipilih tidak ikut dikurangi.
 
 ### Rincian per order (nota)
 
@@ -827,13 +836,14 @@ yang kamu upload. Hanya bisa diisi sekali; kalau salah, hubungi admin.
 
 ### Pengaturan hitungan (per toko)
 
-Tiga angka yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh punya sendiri:
+Empat angka yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh punya sendiri:
 
 | Pengaturan | Artinya | Bawaan |
 |---|---|---|
 | **Target untung setelah iklan** | Untung yang kamu inginkan dari harga jual setelah dikurangi potongan Shopee, modal, dan iklan. Menentukan saran target ROAS (Simulasi Harga) dan label Hero / Aman / ROAS terlalu kecil / Takedown di halaman Iklan | 5% |
 | **Target untung harga jual** | Untung yang kamu inginkan dari harga jual sebelum iklan. Menentukan saran harga; produk yang untungnya di bawah angka ini diberi saran menaikkan harga | 20% |
 | **Barang retur yang bisa dijual lagi** | 100% = barang retur kembali ke stok (modalnya tidak hilang). 0% = seluruh modal barang retur dihitung sebagai kerugian | 100% |
+| **Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee** | Dalam poin persen, untuk toko yang di pesanannya dipotong lebih kecil dari tabel XTRA Shopee (lihat [Biaya Gratis Ongkir XTRA per kategori](#biaya-gratis-ongkir-xtra-per-kategori)). Contoh tabel 9%, pesanan 7,5% → isi 1,5. Dipakai Simulasi Harga dan halaman Iklan | 0 |
 
 Contoh: kalau margin produkmu memang tipis (mis. 12%), target 5% setelah iklan akan membuat hampir
 semua iklan berlabel "ROAS terlalu kecil". Turunkan targetnya ke 2–3% supaya label mencerminkan

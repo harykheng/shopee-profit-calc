@@ -75,12 +75,15 @@ export function AdGroupSim({
   trial,
   products,
   categories,
+  xtraDiscount,
   targets,
 }: {
   storeId: number | null
   trial: boolean
   products: Product[] | null
   categories: FeeCategory[]
+  /** Selisih tarif XTRA toko dari tabel Shopee (pecahan). */
+  xtraDiscount: number
   targets: Targets
 }) {
   const adsPct = formatPercent(targets.adsProfit * 100)
@@ -194,7 +197,7 @@ export function AdGroupSim({
             price: r.price as number,
             hpp: r.hpp as number,
             adminRate: (r.adminPct ?? 0) / 100,
-            ...xtraInputs(r.xtra),
+            ...xtraInputs(r.xtra, xtraDiscount),
             qty: r.qty,
           })),
           processFee: processFee ?? 0,
@@ -308,6 +311,7 @@ export function AdGroupSim({
                   result={resultOf(r.key)}
                   gate={sim.statusOf(simKeyOf(r))}
                   target={target}
+                  xtraDiscount={xtraDiscount}
                   onChange={(patch) => update(r.key, patch)}
                   onRemove={() => remove(r.key)}
                 />
@@ -383,10 +387,12 @@ function GroupRowCard({
   result,
   gate,
   target,
+  xtraDiscount,
   onChange,
   onRemove,
 }: {
   row: GroupRow
+  xtraDiscount: number
   result: { row: ReturnType<typeof simulateAdGroup>['rows'][number]; price: number } | null
   /** Jatah simulasi uji coba untuk produk ini (toko berbayar selalu 'ok'). */
   gate: SimGate
@@ -447,7 +453,13 @@ function GroupRowCard({
         </label>
       </div>
       <div className="mt-3 max-w-xl text-sm">
-        <XtraPicker value={row.xtra} onChange={(xtra) => onChange({ xtra })} name={row.name || 'produk baru'} compact />
+        <XtraPicker
+          value={row.xtra}
+          onChange={(xtra) => onChange({ xtra })}
+          name={row.name || 'produk baru'}
+          discount={xtraDiscount}
+          compact
+        />
       </div>
 
       {result ? (

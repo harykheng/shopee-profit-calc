@@ -86,6 +86,8 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   const [categoryId, setCategoryId] = useState<number | null>(null)
   // Target untung toko (Akun → Pengaturan hitungan). Bawaan sampai pengaturannya dimuat / kalau belum pernah disimpan.
   const [targets, setTargets] = useState<Targets>(DEFAULT_TARGETS)
+  // Selisih tarif XTRA toko dari tabel Shopee (Akun → Pengaturan hitungan), pecahan.
+  const [xtraDiscount, setXtraDiscount] = useState(0)
 
   useEffect(() => {
     if (!storeId) return
@@ -100,8 +102,14 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     setCategoriesAvailable(false)
     setCategoryId(null)
     setTargets(DEFAULT_TARGETS)
+    setXtraDiscount(0)
     fetchStoreSettings(storeId)
-      .then((row) => !cancelled && setTargets(targetsOf(resolveSettings(row))))
+      .then((row) => {
+        if (cancelled) return
+        const settings = resolveSettings(row)
+        setTargets(targetsOf(settings))
+        setXtraDiscount(settings.xtraDiscount)
+      })
       .catch(() => {})
     fetchFeeCategories(storeId)
       .then((list) => {
@@ -208,8 +216,8 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
 
   // Kolom kategori XTRA ada di database (SQL 20261201). Belum ada → kategori dipakai menghitung, tidak disimpan.
   const xtraColumnsAvailable = Boolean(products?.some((p) => 'xtra_category' in p))
-  const xtraIn = xtraInputs(xtraChoice)
-  const xtraRate = xtraRateOf(findXtraCategory(xtraChoice.category), xtraChoice.large)
+  const xtraIn = xtraInputs(xtraChoice, xtraDiscount)
+  const xtraRate = xtraRateOf(findXtraCategory(xtraChoice.category), xtraChoice.large, xtraDiscount)
 
   // Biaya tambahan ikut dihitung: yang persen ditambahkan ke % admin, yang rupiah ke biaya per order.
   const extra = extraFeeTotals(extraFees)
@@ -320,6 +328,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
             products={products}
             categories={categories}
             targets={targets}
+            xtraDiscount={xtraDiscount}
           />
         </div>
       ) : (
@@ -424,7 +433,11 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                 >
                   <RupiahInput value={hpp} onCommit={setHpp} ariaLabel="HPP per unit jual" />
                 </Field>
-                <Field label="Harga jual" hint="Kosongkan untuk melihat saran harga dari modal." note={notes.price}>
+                <Field
+                  label="Harga jual"
+                  hint="Harga setelah diskon & voucher yang kamu tanggung (dasar biaya admin dan XTRA). Kosongkan untuk melihat saran harga dari modal."
+                  note={notes.price}
+                >
                   <RupiahInput value={price} onCommit={setPrice} ariaLabel="Harga jual" />
                 </Field>
                 {categoriesAvailable && categories.length > 0 && (
@@ -457,6 +470,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                   />
                 </Field>
                 <XtraPicker
+                  discount={xtraDiscount}
                   value={xtraChoice}
                   onChange={(next) => {
                     setXtraChoice(next)

@@ -349,9 +349,16 @@ export interface XtraRate {
   cap: number | null
 }
 
-export function xtraRateOf(category: XtraCategory | null, large: boolean): XtraRate {
+/**
+ * Tarif XTRA yang berlaku. `discount` = selisih tarif toko dari tabel Shopee (pecahan, Pengaturan hitungan),
+ * hanya untuk kategori dari tabel; perkiraan lama 4% tidak ikut dikurangi.
+ */
+export function xtraRateOf(category: XtraCategory | null, large: boolean, discount = 0): XtraRate {
   if (!category) return { rate: XTRA_FEE_RATE, cap: null }
-  return large ? { rate: category.pctLarge / 100, cap: XTRA_CAP_LARGE } : { rate: category.pct / 100, cap: XTRA_CAP }
+  const pct = large ? category.pctLarge : category.pct
+  // Dibulatkan supaya 9 − 1,5 tidak jadi 0.07500000000000001.
+  const rate = Math.max(0, Math.round((pct / 100 - discount) * 1e6) / 1e6)
+  return { rate, cap: large ? XTRA_CAP_LARGE : XTRA_CAP }
 }
 
 /** Biaya XTRA satu barang: harga × persen, tidak lebih dari batasnya. */

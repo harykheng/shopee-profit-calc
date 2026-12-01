@@ -9,9 +9,12 @@ export const DEFAULT_XTRA = true
 
 type ProductFees = Pick<Product, 'admin_pct' | 'fee_category_id' | 'xtra'>
 
-/** Persen XTRA (pecahan) produk ini: sesuai kategori XTRA yang dipilih, atau perkiraan lama 4%. Batas per barang diabaikan. */
-export function productXtraRate(p: Pick<Product, 'xtra_category' | 'xtra_large'>): number {
-  return xtraRateOf(findXtraCategory(p.xtra_category), Boolean(p.xtra_large)).rate
+/**
+ * Persen XTRA (pecahan) produk ini: sesuai kategori XTRA yang dipilih dikurangi selisih tarif toko,
+ * atau perkiraan lama 4%. Batas per barang diabaikan.
+ */
+export function productXtraRate(p: Pick<Product, 'xtra_category' | 'xtra_large'>, xtraDiscount = 0): number {
+  return xtraRateOf(findXtraCategory(p.xtra_category), Boolean(p.xtra_large), xtraDiscount).rate
 }
 
 /**
@@ -31,14 +34,14 @@ export function effectiveAdminPct(p: ProductFees, categories: FeeCategory[]): nu
  * Hanya produk yang admin-nya sudah diketahui; sisanya tidak ada di hasil.
  * Variasi satu produk bisa berbeda catatan, jadi diambil variasi pertama yang punya data.
  */
-export function productFeeComponents(products: Product[], categories: FeeCategory[]): Map<string, number> {
+export function productFeeComponents(products: Product[], categories: FeeCategory[], xtraDiscount = 0): Map<string, number> {
   const out = new Map<string, number>()
   for (const p of products) {
     const key = productKey(p.product_name)
     if (out.has(key)) continue
     const pct = effectiveAdminPct(p, categories)
     if (pct === null) continue
-    out.set(key, pct / 100 + ((p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p) : 0))
+    out.set(key, pct / 100 + ((p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p, xtraDiscount) : 0))
   }
   return out
 }
