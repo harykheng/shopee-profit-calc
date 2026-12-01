@@ -508,16 +508,20 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                   />
                 </Field>
                 <Field label="Biaya admin" note={notes.fees}>
-                  {shopeeCat || (categoriesAvailable && categories.length > 0) ? (
-                    <div className="relative flex items-center gap-1">
+                  <div className="relative flex items-center gap-1">
                       <select
                         value={storeCat ? `toko:${storeCat.id}` : adminMode}
                         onChange={(e) => chooseAdmin(e.target.value)}
                         aria-label="Biaya admin"
                         className={`${inputClass} min-w-0 flex-1`}
                       >
-                        {shopeeCat && (
+                        {shopeeCat ? (
                           <option value="kategori">Ikut kategori ({decimal(categoryAdmin ?? 0)}%)</option>
+                        ) : (
+                          // Tetap terlihat supaya jelas dropdown ini bisa mengikuti kategori produk.
+                          <option value="kategori" disabled>
+                            Ikut kategori (pilih Kategori produk dulu)
+                          </option>
                         )}
                         {categoriesAvailable && categories.length > 0 && (
                           <optgroup label="Kategori buatan toko">
@@ -531,14 +535,15 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                         <option value="manual">Isi sendiri{adminMode === 'manual' ? ` (${decimal(adminPct ?? 0)}%)` : ''}</option>
                       </select>
                       <InfoTip label="Tentang biaya admin">
-                        {shopeeCat ? `${adminSourceText(sellerType)} ` : ''}
+                        {shopeeCat
+                          ? `${adminSourceText(sellerType)} `
+                          : 'Pilih Kategori produk di atas supaya biaya admin terisi dari tabel Shopee. '}
                         Kategori buatan toko (mis. tarif khusus insentif UMK) diatur di "Kategori biaya admin" di atas halaman
                         ini.
                       </InfoTip>
                     </div>
-                  ) : null}
                   {adminMode === 'manual' && (
-                    <div className={shopeeCat || (categoriesAvailable && categories.length > 0) ? 'mt-2' : ''}>
+                    <div className="mt-2">
                       <DecimalInput
                         value={adminPct}
                         onCommit={(v) => {

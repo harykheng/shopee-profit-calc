@@ -560,7 +560,7 @@ hilang.
 | **HPP per unit jual** | Modal per 1 unit yang dijual di Shopee. Paket/bundling: HPP per paket. | – |
 | **Harga jual** | Harga jual per unit/paket **setelah diskon dan voucher yang kamu tanggung** (Shopee menghitung biaya admin dan XTRA dari harga ini). **Kosongkan** untuk melihat saran harga dari modal (lihat di bawah). | – |
 | **Kategori produk** | Ketik nama kategori atau jenis produk (mis. *sabun*), lalu pilih. Mengisi biaya admin dan XTRA sekaligus. | belum dipilih |
-| **Biaya admin** | **Ikut kategori**, kategori buatan toko, atau **Isi sendiri** (persen, boleh pakai koma, mis. 8,25). Tanpa kategori produk: langsung kolom persen. | ikut kategori; tanpa kategori 8,25% |
+| **Biaya admin** | Dropdown: **Ikut kategori** (bisa dipilih setelah Kategori produk diisi), kategori buatan toko, atau **Isi sendiri** (muncul kolom persen, boleh pakai koma, mis. 8,25). | ikut kategori; kategori belum dipilih: Isi sendiri 8,25% |
 | **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini. Persennya mengikuti **Kategori produk** (lihat [Kategori produk: biaya admin & XTRA](#kategori-produk-biaya-admin--xtra)). Belum dipilih = dihitung seperti Perawatan & Kecantikan (9%, maks Rp60.000). | dicentang, kategori belum dipilih (9%) |
 | **Biaya tambahan** | Tombol **+ Tambah biaya lain** untuk biaya di luar daftar ini (mis. komisi affiliate, cashback, biaya layanan). Tiap baris diberi nama dan dipilih **%** (dari harga jual) atau **Rp** (per order). Diingat di browser ini untuk semua produk di toko itu; tidak ikut tombol *Simpan untuk produk ini*. Hanya di simulasi satu produk. | kosong |
 | **Biaya proses pesanan** | Biaya tetap per order dari Shopee | Rp1.250 |
