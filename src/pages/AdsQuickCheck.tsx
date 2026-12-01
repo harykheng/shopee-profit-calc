@@ -17,6 +17,11 @@ import { QUICK_VERDICT, buildQuickExport, formatRoas, quickExportFileName, quick
 import type { AdsParseResult } from '../lib/parsers/ads'
 import { formatNumber, formatPercent, formatRupiah, periodDays } from '../lib/format'
 import type { Store } from '../lib/types'
+import { isHitungCuan } from '../lib/brand'
+import { HppLimitCheck } from './HppLimitCheck'
+
+/** Mode batas modal (data iklan toko lain, tanpa HPP): hanya di Profit Shopee, tidak tampil di HitungCuan. */
+const LIMIT_MODE_AVAILABLE = !isHitungCuan
 
 interface CheckedPeriod {
   key: string
@@ -94,6 +99,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
   }
 
   const [ordersSave, setOrdersSave] = useState<OrdersSave>({ kind: 'idle' })
+  const [limitMode, setLimitMode] = useState(false)
 
   /** Baca & simpan export pesanan (sama dengan halaman Upload). Berhenti di file pertama yang gagal. */
   const saveOrdersFiles = async (storeId: number, files: File[]): Promise<OrdersSave> => {
@@ -129,6 +135,18 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
     setState({ kind: 'loading' })
     const orderFiles = list.filter((f) => /\.xlsx?$/i.test(f.name))
     const adFiles = list.filter((f) => !/\.xlsx?$/i.test(f.name))
+    // Mode batas modal: export pesanan (toko lain) tidak boleh tersimpan ke toko ini.
+    if (limitMode && orderFiles.length > 0) {
+      setOrdersSave({ kind: 'idle' })
+      setState({
+        kind: 'done',
+        files: [],
+        periods: [],
+        problem: 'Mode batas modal hanya membaca data iklan (.csv). Export pesanan tidak dipakai dan tidak disimpan; pilih ulang tanpa file .xlsx.',
+        error: null,
+      })
+      return
+    }
     const save = orderFiles.length > 0 ? await saveOrdersFiles(store.id, orderFiles) : ({ kind: 'idle' } as const)
     setOrdersSave(save)
     if (adFiles.length === 0) {
@@ -268,6 +286,15 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
       }
       className="reveal mb-8"
     >
+      {LIMIT_MODE_AVAILABLE && <LimitModeToggle on={limitMode} onChange={setLimitMode} />}
+      {limitMode ? (
+        <p className="mb-3 text-ink-2">
+          Untuk data iklan <strong className="text-ink">toko lain</strong> yang modalnya tidak kamu tahu. Pilih file
+          data iklan (.csv) dari toko itu; hasilnya: modal per barang paling tinggi supaya iklannya masih untung. Data
+          tidak disimpan, dan HPP, pesanan, serta potongan tokomu tidak dipakai.
+        </p>
+      ) : (
+      <>
       <p className="mb-3 text-ink-2">
         Untuk melihat apakah iklan beberapa hari terakhir jalan bagus. Download data iklan periode pendek (mis. 3 atau 7
         hari) <strong className="text-ink">dan export pesanan untuk tanggal yang sama</strong>, lalu pilih semua
@@ -285,6 +312,8 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           supaya ketahuan variasi mana yang terjual. Data pembeli tidak dibaca.
         </li>
       </ul>
+      </>
+      )}
       <AdsHowTo />
 
       <label className="flex cursor-pointer flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed border-control/70 bg-tint p-4 transition-colors hover:border-accent focus-within:border-accent">
@@ -295,12 +324,14 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
         <span className="min-w-0 flex-1 truncate text-ink-2">
           {done
             ? `${done.files.length} file iklan${ordersSave.kind === 'saved' ? ` + ${ordersSave.fileNames.length} pesanan` : ''}`
-            : 'Data iklan (.csv) + export pesanan (.xlsx), boleh sekaligus'}
+            : limitMode
+              ? 'Data iklan (.csv) toko lain'
+              : 'Data iklan (.csv) + export pesanan (.xlsx), boleh sekaligus'}
         </span>
         <input
           key={inputKey}
           type="file"
-          accept=".csv,text/csv,.xlsx,.xls"
+          accept={limitMode ? '.csv,text/csv' : '.csv,text/csv,.xlsx,.xls'}
           multiple
           className="sr-only"
           disabled={!store || state.kind === 'loading'}
@@ -328,7 +359,28 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           {done.problem && <Alert tone={ordersSave.kind === 'saved' && done.files.length === 0 ? 'info' : 'error'}>{done.problem}</Alert>}
           {done.error ? <ErrorBox error={done.error} /> : null}
 
-          {latest && (
+          {latest && limitMode && (
+            <>
+              {previous && (
+                <Alert>
+                  Ada 2 periode; yang dihitung hanya periode terbaru ({formatPeriod(latest.start, latest.end)}).
+                </Alert>
+              )}
+              <HppLimitCheck
+                analysis={latest.data.analysis}
+                start={latest.start}
+                end={latest.end}
+                days={latest.days}
+                defaultFeeRate={latest.data.feeRate}
+                adsProfit={latest.data.targets.adsProfit}
+              />
+              <button type="button" onClick={reset} className={`${linkClass} min-h-11`}>
+                Cek file lain
+              </button>
+            </>
+          )}
+
+          {latest && !limitMode && (
             <>
               <Alert tone="warning" title="Angka beberapa hari cenderung terlalu bagus">
                 Pesanan yang batal atau diretur biasanya baru kelihatan 1–2 minggu kemudian, jadi belum ikut dikurangi.
@@ -372,6 +424,28 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
         </div>
       )}
     </Card>
+  )
+}
+
+/** Pilihan mode: cek iklan toko sendiri (biasa) atau batas modal untuk data iklan toko lain. */
+function LimitModeToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const option = (value: boolean, label: string) => (
+    <button
+      type="button"
+      aria-pressed={on === value}
+      onClick={() => onChange(value)}
+      className={`min-h-11 rounded-full px-4 font-semibold transition-colors ${
+        on === value ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-tint hover:text-ink'
+      }`}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <div className="mb-4 inline-flex flex-wrap gap-1 rounded-full p-1 ring-1 ring-line" role="group" aria-label="Mode Cek cepat">
+      {option(false, 'Toko ini')}
+      {option(true, 'Batas modal (toko lain)')}
+    </div>
   )
 }
 
