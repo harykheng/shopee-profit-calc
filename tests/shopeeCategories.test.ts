@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { XTRA_FEE_RATE, priceLadder, simulatePrice, type PriceSimInput } from '../src/lib/adsMath'
 import {
+  MALL_PAYMENT_CAP,
   SHOPEE_CATEGORIES,
+  adminPctOf,
+  paymentRateOf,
   XTRA_CAP,
   XTRA_CAP_LARGE,
   findShopeeCategory,
@@ -73,6 +76,26 @@ describe('tabel kategori produk Shopee', () => {
     expect(findShopeeCategory(null)).toBeNull()
     expect(findShopeeCategory('')).toBeNull()
     expect(findShopeeCategory('tidak-ada')).toBeNull()
+  })
+})
+
+describe('Shopee Mall', () => {
+  it('biaya admin Mall per kategori (artikel 15965): kecantikan 9,95%, motor 2,5%', () => {
+    const tubuh = findShopeeCategory('perawatan-kecantikan-perawatan-tubuh')!
+    expect(tubuh.adminPctMall).toBe(9.95)
+    expect(adminPctOf(tubuh, 'mall')).toBe(9.95)
+    expect(adminPctOf(tubuh, 'non_mall')).toBe(8.25)
+    // Di halaman Shopee tertulis "2.50%" (titik), bukan 50%.
+    expect(findShopeeCategory('sepeda-motor-sepeda-motor')!.adminPctMall).toBe(2.5)
+  })
+  it('semua kategori punya tarif Mall, dalam batas artikel (2,5%–11,7%)', () => {
+    const mall = SHOPEE_CATEGORIES.map((c) => c.adminPctMall)
+    expect(Math.min(...mall)).toBe(2.5)
+    expect(Math.max(...mall)).toBe(11.7)
+  })
+  it('Biaya Pembayaran 1,8% maks Rp50.000 per barang, hanya Mall', () => {
+    expect(paymentRateOf('mall')).toEqual({ rate: 0.018, cap: MALL_PAYMENT_CAP })
+    expect(paymentRateOf('non_mall')).toEqual({ rate: 0, cap: null })
   })
 })
 
@@ -177,6 +200,27 @@ describe('simulasi dengan tarif & batas XTRA', () => {
     const check = simulatePrice({ ...base, hpp: 600_000, price: p })
     expect(check.xtraFee).toBe(60_000)
     expect(check.margin).toBeCloseTo(0.2, 9)
+  })
+
+  it('Shopee Mall: Biaya Pembayaran 1,8% ikut dipotong, maks Rp50.000 per barang', () => {
+    const mall = { ...base, adminRate: 0.0995, paymentRate: 0.018, paymentCap: 50_000 }
+    const r = simulatePrice({ ...mall, hpp: 40_000, price: 100_000 })
+    expect(r.paymentFee).toBeCloseTo(1_800)
+    // 100.000 − admin 9.950 − XTRA 9.000 − pembayaran 1.800 − proses 1.250 − HPP 40.000
+    expect(r.profit).toBeCloseTo(38_000)
+    expect(simulatePrice({ ...mall, hpp: 1_000_000, price: 5_000_000 }).paymentFee).toBe(50_000)
+    expect(simulatePrice({ ...base, hpp: 40_000, price: 100_000 }).paymentFee).toBe(0)
+  })
+
+  it('saran harga dengan dua batas (XTRA & pembayaran): harga yang dihasilkan memang untung 20%', () => {
+    const mall = { ...base, adminRate: 0.0995, paymentRate: 0.018, paymentCap: 50_000 }
+    for (const hpp of [10_000, 400_000, 700_000, 2_000_000, 5_000_000]) {
+      const p = simulatePrice({ ...mall, hpp, price: 1 }).priceTargetMargin!.exact
+      const check = simulatePrice({ ...mall, hpp, price: p })
+      expect(check.margin).toBeCloseTo(0.2, 9)
+      // Harga sedikit di bawahnya belum untung 20%: ini harga terendah.
+      expect(simulatePrice({ ...mall, hpp, price: p - 1 }).margin).toBeLessThan(0.2)
+    }
   })
 
   it('saran harga di bawah batas: sama dengan rumus persen', () => {

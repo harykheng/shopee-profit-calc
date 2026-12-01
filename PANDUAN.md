@@ -631,10 +631,12 @@ lalu pilih dari daftar. Setiap pilihan menampilkan biaya admin dan XTRA-nya, mis
 Sabun Mandi · admin 8,25% · XTRA 9%*. Satu pilihan mengisi **dua-duanya**:
 
 - **Biaya admin** jadi dropdown: **Ikut kategori (8,25%)**, kategori buatan toko (kalau ada), atau
-  **Isi sendiri** (muncul kolom persen). Tarifnya dari tabel Shopee untuk penjual **Non-Star, Star, dan
-  Star+** (tarifnya sama). Penjual **Shopee Mall** tarifnya berbeda: pilih *Isi sendiri* atau buat
-  kategori buatan toko.
+  **Isi sendiri** (muncul kolom persen). Tarifnya dari tabel Shopee sesuai **Jenis penjual** tokomu di
+  **Akun → Pengaturan hitungan**: **Non-Star, Star, atau Star+** (tarifnya sama; contoh Perawatan Tubuh
+  8,25%) atau **Shopee Mall** (Perawatan Tubuh 9,95%).
 - **Gratis Ongkir XTRA** memakai persen kategori itu (lihat di bawah).
+- **Shopee Mall** juga kena **Biaya Pembayaran 1,8%** dari harga jual (maks Rp50.000 per barang), semua
+  kategori. Muncul sebagai baris sendiri di Rincian per order dan ikut dihitung di saran harga & Grup iklan.
 
 Ikon ⓘ di samping kolom menjelaskan asal angkanya; arahkan kursor (laptop) atau ketuk (HP).
 Di **Grup iklan**, setiap baris punya kolom Kategori produk yang sama; memilihnya mengisi Biaya admin
@@ -661,8 +663,10 @@ Pilih produk yang sudah di-upload lalu tekan **Simpan untuk produk ini**: katego
 untuk semua variasinya, dan halaman **Iklan** ikut memakai biaya admin & XTRA-nya untuk produk itu.
 
 Tarif diambil dari Seller Centre → Pusat Edukasi Penjual, artikel *Kategori Produk Gratis Ongkir
-XTRA* dan *Rincian Biaya Penjual Shopee per Kategori Produk*. Penjual **Shopee Mall** sampai 31 Desember 2026 masih memakai tarif lama, jadi hasilnya sedikit
-lebih tinggi dari kenyataan sampai tanggal itu.
+XTRA* dan *Rincian Biaya Penjual Shopee per Kategori Produk*. Penjual **Shopee Mall** sampai 31 Desember 2026 masih memakai tarif XTRA lama (umumnya 3 poin lebih
+rendah, maks Rp40.000 per barang), jadi hasilnya sedikit lebih tinggi dari kenyataan sampai tanggal itu.
+Kalau mau tepat di bulan Desember, isi selisih tarif XTRA **3** di Pengaturan hitungan, lalu kembalikan ke
+0 mulai 1 Januari 2027.
 
 **Tarif di pesananmu lebih rendah dari tabel?** Bisa terjadi: ada toko yang dipotong lebih kecil dari
 tabel Shopee (contoh: Perawatan Tubuh di tabel 9%, di pesanan 7,5%). Cek satu pesanan di Seller Centre →
@@ -856,10 +860,11 @@ yang kamu upload. Hanya bisa diisi sekali; kalau salah, hubungi admin.
 
 ### Pengaturan hitungan (per toko)
 
-Empat angka yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh punya sendiri:
+Lima pengaturan yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh punya sendiri:
 
 | Pengaturan | Artinya | Bawaan |
 |---|---|---|
+| **Jenis penjual** | **Non-Star, Star, atau Star+**, atau **Shopee Mall**. Menentukan tabel biaya admin per kategori produk; Shopee Mall juga kena Biaya Pembayaran 1,8% (maks Rp50.000 per barang). Dipakai Simulasi Harga dan halaman Iklan | Non-Star, Star, atau Star+ |
 | **Target untung setelah iklan** | Untung yang kamu inginkan dari harga jual setelah dikurangi potongan Shopee, modal, dan iklan. Menentukan saran target ROAS (Simulasi Harga) dan label Hero / Aman / ROAS terlalu kecil / Takedown di halaman Iklan | 5% |
 | **Target untung harga jual** | Untung yang kamu inginkan dari harga jual sebelum iklan. Menentukan saran harga; produk yang untungnya di bawah angka ini diberi saran menaikkan harga | 20% |
 | **Barang retur yang bisa dijual lagi** | 100% = barang retur kembali ke stok (modalnya tidak hilang). 0% = seluruh modal barang retur dihitung sebagai kerugian | 100% |

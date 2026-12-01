@@ -26,7 +26,15 @@ import {
   saveProductFees,
 } from '../lib/api'
 import { effectiveAdminPct } from '../lib/feeCategories'
-import { findShopeeCategory, xtraRateOf } from '../lib/shopeeCategories'
+import {
+  MALL_PAYMENT_CAP,
+  MALL_PAYMENT_PCT,
+  adminPctOf,
+  findShopeeCategory,
+  paymentRateOf,
+  xtraRateOf,
+  type SellerType,
+} from '../lib/shopeeCategories'
 import { resolveSettings, targetsOf } from '../lib/storeSettings'
 import { formatDate, formatPercent, formatRupiah } from '../lib/format'
 import { navigate } from '../lib/router'
@@ -47,8 +55,8 @@ import {
   formatRoas,
   roundUp2,
   useExtraFees,
-  ADMIN_SOURCE_TEXT,
   CategoryCombobox,
+  adminSourceText,
   InfoTip,
   XtraPicker,
   xtraInputs,
@@ -93,12 +101,16 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   const [targets, setTargets] = useState<Targets>(DEFAULT_TARGETS)
   // Selisih tarif XTRA toko dari tabel Shopee (Akun → Pengaturan hitungan), pecahan.
   const [xtraDiscount, setXtraDiscount] = useState(0)
+  // Jenis penjual toko (Akun → Pengaturan hitungan): tabel admin & Biaya Pembayaran Mall.
+  const [sellerType, setSellerType] = useState<SellerType>('non_mall')
 
   // Biaya admin yang berlaku: kategori buatan toko > isian sendiri > kategori produk Shopee.
   const shopeeCat = findShopeeCategory(xtraChoice.category)
   const storeCat = categoryId !== null ? (categories.find((c) => c.id === categoryId) ?? null) : null
   const adminMode: 'toko' | 'kategori' | 'manual' = storeCat ? 'toko' : shopeeCat && !adminManual ? 'kategori' : 'manual'
-  const effectiveAdmin = storeCat ? Number(storeCat.admin_pct) : adminMode === 'kategori' && shopeeCat ? shopeeCat.adminPct : adminPct
+  const categoryAdmin = shopeeCat ? adminPctOf(shopeeCat, sellerType) : null
+  const effectiveAdmin = storeCat ? Number(storeCat.admin_pct) : adminMode === 'kategori' ? categoryAdmin : adminPct
+  const payment = paymentRateOf(sellerType)
 
   useEffect(() => {
     if (!storeId) return
@@ -114,12 +126,14 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     setCategoryId(null)
     setTargets(DEFAULT_TARGETS)
     setXtraDiscount(0)
+    setSellerType('non_mall')
     fetchStoreSettings(storeId)
       .then((row) => {
         if (cancelled) return
         const settings = resolveSettings(row)
         setTargets(targetsOf(settings))
         setXtraDiscount(settings.xtraDiscount)
+        setSellerType(settings.sellerType)
       })
       .catch(() => {})
     fetchFeeCategories(storeId)
@@ -144,7 +158,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     setFeesError(null)
     setHpp(p.hpp === null ? null : Number(p.hpp))
     setSimOrigin({ key: productSimKey(p.product_name), hpp: p.hpp === null ? null : Number(p.hpp) })
-    const effective = effectiveAdminPct(p, categories)
+    const effective = effectiveAdminPct(p, categories, sellerType)
     const cat = p.fee_category_id != null ? (categories.find((c) => c.id === p.fee_category_id) ?? null) : null
     const shopeeCat = findShopeeCategory(p.xtra_category)
     setCategoryId(cat ? cat.id : null)
@@ -188,7 +202,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   const chooseShopeeCategory = (key: string | null) => {
     setXtraChoice((x) => ({ ...x, category: key }))
     if (key) setAdminManual(false)
-    else if (shopeeCat) setAdminPct(shopeeCat.adminPct)
+    else if (categoryAdmin !== null) setAdminPct(categoryAdmin)
     setFeesSaved(false)
   }
 
@@ -263,6 +277,8 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
         price,
         adminRate: ((effectiveAdmin ?? 0) + extra.pct) / 100,
         ...xtraIn,
+        paymentRate: payment.rate,
+        paymentCap: payment.cap,
         processFee: (processFee ?? 0) + extra.rp,
         packaging: packaging ?? 0,
         realisticRoas,
@@ -278,6 +294,8 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
           hpp,
           adminRate: ((effectiveAdmin ?? 0) + extra.pct) / 100,
           ...xtraIn,
+          paymentRate: payment.rate,
+          paymentCap: payment.cap,
           processFee: (processFee ?? 0) + extra.rp,
           packaging: packaging ?? 0,
           realisticRoas,
@@ -364,6 +382,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
             categories={categories}
             targets={targets}
             xtraDiscount={xtraDiscount}
+            sellerType={sellerType}
           />
         </div>
       ) : (
@@ -482,6 +501,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                   <CategoryCombobox
                     value={xtraChoice.category}
                     onChange={chooseShopeeCategory}
+                    seller={sellerType}
                     ariaLabel="Kategori produk Shopee"
                     discount={xtraDiscount}
                     large={xtraChoice.large}
@@ -497,7 +517,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                         className={`${inputClass} min-w-0 flex-1`}
                       >
                         {shopeeCat && (
-                          <option value="kategori">Ikut kategori ({decimal(shopeeCat.adminPct)}%)</option>
+                          <option value="kategori">Ikut kategori ({decimal(categoryAdmin ?? 0)}%)</option>
                         )}
                         {categoriesAvailable && categories.length > 0 && (
                           <optgroup label="Kategori buatan toko">
@@ -511,7 +531,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                         <option value="manual">Isi sendiri{adminMode === 'manual' ? ` (${decimal(adminPct ?? 0)}%)` : ''}</option>
                       </select>
                       <InfoTip label="Tentang biaya admin">
-                        {shopeeCat ? `${ADMIN_SOURCE_TEXT} ` : ''}
+                        {shopeeCat ? `${adminSourceText(sellerType)} ` : ''}
                         Kategori buatan toko (mis. tarif khusus insentif UMK) diatur di "Kategori biaya admin" di atas halaman
                         ini.
                       </InfoTip>
@@ -533,6 +553,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                 </Field>
                 <XtraPicker
                   discount={xtraDiscount}
+                  seller={sellerType}
                   value={xtraChoice}
                   onChange={(next) => {
                     setXtraChoice(next)
@@ -613,6 +634,14 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                         detail={xtra ? xtraRateText(xtraRate) : 'tidak ikut'}
                         amount={formatRupiah(r.xtraFee)}
                       />
+                      {r.paymentFee > 0 && (
+                        <NotaLine
+                          op="−"
+                          label="Biaya Pembayaran (Shopee Mall)"
+                          detail={`${decimal(MALL_PAYMENT_PCT)}% × harga jual, maks ${formatRupiah(MALL_PAYMENT_CAP)} per barang`}
+                          amount={formatRupiah(r.paymentFee)}
+                        />
+                      )}
                       {extraFees
                         .filter((f) => f.value !== null)
                         .map((f) => (

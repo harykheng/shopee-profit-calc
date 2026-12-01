@@ -102,11 +102,11 @@ menghapus data.
 > aplikasi tetap jalan tanpa batas; tanpa deploy, batas data tetap ditegakkan database (pesannya saja
 > yang kurang rapi).
 
-> Sudah setup sebelum 1 Desember 2026? Jalankan sekali file `20261201000000_product_xtra_category.sql` dan
-> `20261201010000_store_xtra_discount.sql` (aman diulang). Isinya kolom kategori Gratis Ongkir XTRA per produk
-> (Simulasi Harga) dan selisih tarif XTRA per toko (Akun → Pengaturan hitungan). Boleh sebelum atau sesudah
-> deploy: tanpa SQL ini dropdown kategori tetap menghitung, hanya pilihannya tidak ikut disimpan, dan selisih
-> tarif dianggap 0.
+> Sudah setup sebelum 1 Desember 2026? Jalankan sekali file `20261201000000_product_xtra_category.sql`,
+> `20261201010000_store_xtra_discount.sql`, dan `20261201020000_store_seller_type.sql` (aman diulang). Isinya
+> kolom kategori produk Shopee per produk (Simulasi Harga), selisih tarif XTRA per toko, dan jenis penjual
+> (Non-Mall / Shopee Mall) per toko (Akun → Pengaturan hitungan). Boleh sebelum atau sesudah deploy: tanpa SQL
+> ini kategori tetap menghitung tapi tidak ikut disimpan, selisih tarif dianggap 0, dan semua toko Non-Mall.
 
 > Sudah setup sebelum 24 November 2026? Jalankan sekali file `20261124000000_close_old_trial_claim.sql` (aman
 > diulang) **sesudah** aplikasi versi 23 November (daftar dengan no HP) live. Isinya menutup daftar lewat link versi

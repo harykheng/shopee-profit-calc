@@ -6,14 +6,16 @@ import { inputClass } from '../components/ui'
 import { extraFeeLabel, type ExtraFee } from '../lib/extraFees'
 import { formatRupiah } from '../lib/format'
 import {
-  ADMIN_RATES_LABEL,
   DEFAULT_XTRA_PCT,
+  adminPctOf,
+  adminRatesLabel,
   XTRA_RATES_LABEL,
   findShopeeCategory,
   matchingType,
   searchShopeeCategories,
   shopeeCategoryLabel,
   xtraRateOf,
+  type SellerType,
   type ShopeeCategory,
   type XtraRate,
 } from '../lib/shopeeCategories'
@@ -390,10 +392,13 @@ export function CategoryCombobox({
   ariaLabel,
   discount = 0,
   large = false,
+  seller = 'non_mall',
 }: {
   value: string | null
   onChange: (key: string | null) => void
   ariaLabel: string
+  /** Jenis penjual toko: menentukan biaya admin yang ditampilkan. */
+  seller?: SellerType
   /** Selisih tarif XTRA toko (pecahan), supaya persen XTRA di daftar sama dengan yang dihitung. */
   discount?: number
   large?: boolean
@@ -506,7 +511,7 @@ export function CategoryCombobox({
                   <span className="block">{shopeeCategoryLabel(c)}</span>
                   <span className="block text-sm text-ink-3">
                     {c.group}
-                    {hit && <> · {hit}</>} · admin <span className="num">{decimal(c.adminPct)}%</span> · XTRA{' '}
+                    {hit && <> · {hit}</>} · admin <span className="num">{decimal(adminPctOf(c, seller))}%</span> · XTRA{' '}
                     <span className="num">{xtraPct(c)}%</span>
                   </span>
                 </li>
@@ -530,6 +535,7 @@ export function XtraPicker({
   onChange,
   name,
   discount = 0,
+  seller = 'non_mall',
 }: {
   value: XtraChoice
   onChange: (next: XtraChoice) => void
@@ -537,6 +543,7 @@ export function XtraPicker({
   name?: string
   /** Selisih tarif toko dari tabel Shopee (pecahan, Akun → Pengaturan hitungan). */
   discount?: number
+  seller?: SellerType
 }) {
   const cat = findShopeeCategory(value.category)
   const rate = xtraRateOf(cat, value.large, discount)
@@ -574,6 +581,12 @@ export function XtraPicker({
             </>
           )}
           {xtraRateText(rate)}. Sesuai {XTRA_RATES_LABEL}.
+          {seller === 'mall' && (
+            <>
+              {' '}
+              Shopee Mall sampai 31 Des 2026 masih tarif lama (umumnya 3 poin lebih rendah, maks Rp40.000 per barang).
+            </>
+          )}
         </InfoTip>
       </div>
       {value.on && (
@@ -601,4 +614,5 @@ export function XtraPicker({
 }
 
 /** Keterangan sumber biaya admin dari kategori produk Shopee. */
-export const ADMIN_SOURCE_TEXT = `Sesuai ${ADMIN_RATES_LABEL}. Penjual Shopee Mall: pilih "Isi sendiri".`
+export const adminSourceText = (seller: SellerType) =>
+  `Sesuai ${adminRatesLabel(seller)} (jenis penjual diatur di Akun → Pengaturan hitungan).`

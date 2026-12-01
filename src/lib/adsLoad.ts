@@ -115,7 +115,7 @@ function computeAdsAnalysis(
   const lastMonth = `${end.slice(0, 7)}-01`
   const settings = resolveSettings(settingsRow)
   const targets = targetsOf(settings)
-  const feeComponents = productFeeComponents(products, categories, settings.xtraDiscount)
+  const feeComponents = productFeeComponents(products, categories, settings.xtraDiscount, settings.sellerType)
 
   // Potongan Shopee: bulan periode iklan; kalau belum ada, 3 bulan sebelumnya; kalau tidak ada juga, 15%.
   const inPeriod = incomeDays.filter((d) => d.released_date >= monthStart)

@@ -1,7 +1,7 @@
 // Biaya admin & XTRA per produk: dari kategori toko, isian manual, atau kategori produk Shopee.
 // Fungsi murni (tanpa Supabase).
 import { productKey } from './adsMath'
-import { findShopeeCategory, xtraRateOf } from './shopeeCategories'
+import { adminPctOf, findShopeeCategory, xtraRateOf, type SellerType } from './shopeeCategories'
 import type { FeeCategory, Product } from './types'
 
 /** Nilai bawaan kalau produk belum pernah diisi (sama dengan bawaan halaman Simulasi). */
@@ -22,16 +22,21 @@ export function productXtraRate(p: Pick<Product, 'xtra_category' | 'xtra_large'>
  * Persen admin yang berlaku untuk produk ini, atau null kalau belum pernah diisi. Urutan:
  * 1. kategori biaya admin buatan toko (yang sudah dihapus dilewati),
  * 2. isian manual (admin_pct),
- * 3. kategori produk Shopee (tabel admin Non-Star/Star/Star+); disimpan dengan admin_pct kosong
+ * 3. kategori produk Shopee (tabel admin sesuai jenis penjual toko); disimpan dengan admin_pct kosong
  *    supaya ikut kalau tabelnya diperbarui.
  */
-export function effectiveAdminPct(p: Partial<ProductFees>, categories: FeeCategory[]): number | null {
+export function effectiveAdminPct(
+  p: Partial<ProductFees>,
+  categories: FeeCategory[],
+  seller: SellerType = 'non_mall',
+): number | null {
   if (p.fee_category_id !== null && p.fee_category_id !== undefined) {
     const cat = categories.find((c) => c.id === p.fee_category_id)
     if (cat) return Number(cat.admin_pct)
   }
   if (p.admin_pct !== null && p.admin_pct !== undefined) return Number(p.admin_pct)
-  return findShopeeCategory(p.xtra_category)?.adminPct ?? null
+  const cat = findShopeeCategory(p.xtra_category)
+  return cat ? adminPctOf(cat, seller) : null
 }
 
 /**
@@ -39,12 +44,17 @@ export function effectiveAdminPct(p: Partial<ProductFees>, categories: FeeCatego
  * Hanya produk yang admin-nya sudah diketahui; sisanya tidak ada di hasil.
  * Variasi satu produk bisa berbeda catatan, jadi diambil variasi pertama yang punya data.
  */
-export function productFeeComponents(products: Product[], categories: FeeCategory[], xtraDiscount = 0): Map<string, number> {
+export function productFeeComponents(
+  products: Product[],
+  categories: FeeCategory[],
+  xtraDiscount = 0,
+  seller: SellerType = 'non_mall',
+): Map<string, number> {
   const out = new Map<string, number>()
   for (const p of products) {
     const key = productKey(p.product_name)
     if (out.has(key)) continue
-    const pct = effectiveAdminPct(p, categories)
+    const pct = effectiveAdminPct(p, categories, seller)
     if (pct === null) continue
     out.set(key, pct / 100 + ((p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p, xtraDiscount) : 0))
   }

@@ -570,6 +570,10 @@ export interface PriceSimInput {
   xtraRate?: number
   /** Batas biaya XTRA per barang (Rp); kosong/null = tanpa batas. */
   xtraCap?: number | null
+  /** Biaya Pembayaran Shopee Mall (pecahan, 1,8% → 0.018); kosong = 0 (bukan Mall). */
+  paymentRate?: number
+  /** Batas Biaya Pembayaran per barang (Rp); null = tanpa batas. */
+  paymentCap?: number | null
   /** Biaya proses pesanan per order (Rp, flat). */
   processFee: number
   /** Packaging per order (Rp). */
@@ -591,6 +595,8 @@ export interface SuggestedPrice {
 export interface PriceSimResult {
   adminFee: number
   xtraFee: number
+  /** Biaya Pembayaran Shopee Mall (0 kalau bukan Mall). */
+  paymentFee: number
   processFee: number
   /** Total potongan Shopee per order. */
   totalFee: number
@@ -627,30 +633,42 @@ export function roundUpToThousand(value: number): number {
 export function simulatePrice(input: PriceSimInput): PriceSimResult {
   const { hpp, price, adminRate, xtra, processFee, packaging, realisticRoas, actualRoas } = input
   const targets = input.targets ?? DEFAULT_TARGETS
-  const xtraRate = xtra ? (input.xtraRate ?? XTRA_FEE_RATE) : 0
-  const xtraCap = xtra && input.xtraCap != null ? input.xtraCap : null
+  // Potongan persen yang punya batas per barang: XTRA dan Biaya Pembayaran Mall.
+  const capped: { rate: number; cap: number | null }[] = [
+    { rate: xtra ? (input.xtraRate ?? XTRA_FEE_RATE) : 0, cap: xtra && input.xtraCap != null ? input.xtraCap : null },
+    { rate: input.paymentRate ?? 0, cap: input.paymentCap ?? null },
+  ]
+  const feeAt = (c: { rate: number; cap: number | null }, p: number) => (c.cap !== null ? Math.min(p * c.rate, c.cap) : p * c.rate)
   const adminFee = price * adminRate
-  const xtraFee = xtraCap !== null ? Math.min(price * xtraRate, xtraCap) : price * xtraRate
-  const totalFee = adminFee + xtraFee + processFee
+  const xtraFee = feeAt(capped[0], price)
+  const paymentFee = feeAt(capped[1], price)
+  const totalFee = adminFee + xtraFee + paymentFee + processFee
   const income = price - totalFee
   const profit = income - hpp - packaging
   const margin = price > 0 ? profit / price : 0
   const profitable = profit > 0
 
   // Harga = biaya tetap ÷ (1 − potongan % − porsi lain). Penyebut ≤ 0 → tidak mungkin.
-  // XTRA yang kena batas jadi biaya tetap: kalau harga hasil rumus persen melewati batas, hitung ulang
-  // dengan XTRA = batasnya (biaya XTRA tidak pernah turun saat harga naik, jadi hasilnya tetap satu).
+  // Potongan yang punya batas (XTRA, Biaya Pembayaran Mall) jadi biaya tetap setelah harga melewati
+  // titik batasnya (batas ÷ persen). Dihitung per rentang harga di antara titik-titik itu, dari yang
+  // termurah; untung (harga − potongan − biaya) naik terus setelah pertama kali positif, jadi jawaban
+  // pertama yang jatuh di rentangnya adalah harga terendah.
   const fixedCost = hpp + processFee + packaging
+  const limits = capped
+    .filter((c) => c.cap !== null && c.rate > 0)
+    .map((c) => (c.cap as number) / c.rate)
+    .sort((x, y) => x - y)
+  const edges = [0, ...limits, Infinity]
   const priceFor = (share: number): SuggestedPrice | null => {
-    const denom = 1 - adminRate - xtraRate - share
-    let exact = denom > 0 ? fixedCost / denom : Infinity
-    if (xtraCap !== null && exact * xtraRate > xtraCap) {
-      const capped = 1 - adminRate - share
-      if (capped <= 0) return null
-      exact = (fixedCost + xtraCap) / capped
+    for (let k = 0; k < edges.length - 1; k++) {
+      const atCap = (c: { rate: number; cap: number | null }) =>
+        c.cap !== null && c.rate > 0 && (c.cap as number) / c.rate <= edges[k]
+      const pctLeft = 1 - adminRate - share - capped.reduce((t, c) => t + (atCap(c) ? 0 : c.rate), 0)
+      if (pctLeft <= 0) continue
+      const exact = (fixedCost + capped.reduce((t, c) => t + (atCap(c) ? (c.cap as number) : 0), 0)) / pctLeft
+      if (exact >= edges[k] && exact <= edges[k + 1]) return { exact, rounded: roundUpToThousand(exact) }
     }
-    if (!Number.isFinite(exact)) return null
-    return { exact, rounded: roundUpToThousand(exact) }
+    return null
   }
   const adShare = realisticRoas > 0 ? 1 / realisticRoas : Infinity
 
@@ -658,6 +676,7 @@ export function simulatePrice(input: PriceSimInput): PriceSimResult {
   return {
     adminFee,
     xtraFee,
+    paymentFee,
     processFee,
     totalFee,
     income,
@@ -731,6 +750,9 @@ export function simulateAdGroup(input: {
   rows: AdGroupRowInput[]
   processFee: number
   packaging: number
+  /** Biaya Pembayaran Shopee Mall untuk semua produk di grup (lihat PriceSimInput). */
+  paymentRate?: number
+  paymentCap?: number | null
   /** Target untung toko; kosong = bawaan. */
   targets?: Targets
 }): AdGroupResult {
@@ -745,6 +767,8 @@ export function simulateAdGroup(input: {
       xtra: r.xtra,
       xtraRate: r.xtraRate,
       xtraCap: r.xtraCap,
+      paymentRate: input.paymentRate,
+      paymentCap: input.paymentCap,
       processFee: input.processFee,
       packaging: input.packaging,
       realisticRoas: 1,

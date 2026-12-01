@@ -8,7 +8,7 @@ import { profitAtRoas, simulateAdGroup, type Targets } from '../lib/adsMath'
 import { fetchItemsCreatedBetween, fetchLastSalePrice, fetchLatestOrderDate } from '../lib/api'
 import { formatMonth, formatNumber, formatPercent, formatRupiah, monthEnd, wibDay } from '../lib/format'
 import { effectiveAdminPct } from '../lib/feeCategories'
-import { findShopeeCategory } from '../lib/shopeeCategories'
+import { adminPctOf, findShopeeCategory, paymentRateOf, type SellerType } from '../lib/shopeeCategories'
 import type { FeeCategory, Product } from '../lib/types'
 import {
   DEFAULTS,
@@ -77,6 +77,7 @@ export function AdGroupSim({
   products,
   categories,
   xtraDiscount,
+  sellerType,
   targets,
 }: {
   storeId: number | null
@@ -85,6 +86,8 @@ export function AdGroupSim({
   categories: FeeCategory[]
   /** Selisih tarif XTRA toko dari tabel Shopee (pecahan). */
   xtraDiscount: number
+  /** Jenis penjual toko: tabel admin & Biaya Pembayaran Mall. */
+  sellerType: SellerType
   targets: Targets
 }) {
   const adsPct = formatPercent(targets.adsProfit * 100)
@@ -148,7 +151,7 @@ export function AdGroupSim({
         manual: false,
         price: sold ? Math.round(sold.gmv / sold.qty) : null,
         hpp: hpp === null ? null : Math.round(hpp),
-        adminPct: withFees ? (effectiveAdminPct(withFees, categories) ?? DEFAULTS.adminPct) : DEFAULTS.adminPct,
+        adminPct: withFees ? (effectiveAdminPct(withFees, categories, sellerType) ?? DEFAULTS.adminPct) : DEFAULTS.adminPct,
         xtra: {
           on: withFees?.xtra ?? DEFAULTS.xtra,
           category: withXtraCat?.xtra_category ?? null,
@@ -203,6 +206,8 @@ export function AdGroupSim({
           })),
           processFee: processFee ?? 0,
           packaging: packaging ?? 0,
+          paymentRate: paymentRateOf(sellerType).rate,
+          paymentCap: paymentRateOf(sellerType).cap,
           targets,
         })
       : null
@@ -313,6 +318,7 @@ export function AdGroupSim({
                   gate={sim.statusOf(simKeyOf(r))}
                   target={target}
                   xtraDiscount={xtraDiscount}
+                  sellerType={sellerType}
                   onChange={(patch) => update(r.key, patch)}
                   onRemove={() => remove(r.key)}
                 />
@@ -389,11 +395,13 @@ function GroupRowCard({
   gate,
   target,
   xtraDiscount,
+  sellerType,
   onChange,
   onRemove,
 }: {
   row: GroupRow
   xtraDiscount: number
+  sellerType: SellerType
   result: { row: ReturnType<typeof simulateAdGroup>['rows'][number]; price: number } | null
   /** Jatah simulasi uji coba untuk produk ini (toko berbayar selalu 'ok'). */
   gate: SimGate
@@ -435,11 +443,12 @@ function GroupRowCard({
             onChange={(key) => {
               const cat = findShopeeCategory(key)
               // Biaya admin ikut kategori yang dipilih; tetap bisa diubah di kolomnya.
-              onChange({ xtra: { ...row.xtra, category: key }, ...(cat ? { adminPct: cat.adminPct } : {}) })
+              onChange({ xtra: { ...row.xtra, category: key }, ...(cat ? { adminPct: adminPctOf(cat, sellerType) } : {}) })
             }}
             ariaLabel={`Kategori produk Shopee ${row.name || 'produk baru'}`}
             discount={xtraDiscount}
             large={row.xtra.large}
+            seller={sellerType}
           />
         </div>
       </div>
@@ -476,6 +485,7 @@ function GroupRowCard({
           onChange={(xtra) => onChange({ xtra })}
           name={row.name || 'produk baru'}
           discount={xtraDiscount}
+          seller={sellerType}
         />
       </div>
 
