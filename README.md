@@ -102,6 +102,10 @@ menghapus data.
 > aplikasi tetap jalan tanpa batas; tanpa deploy, batas data tetap ditegakkan database (pesannya saja
 > yang kurang rapi).
 
+> Sudah setup sebelum 1 Desember 2026? Jalankan sekali file `20261201000000_product_xtra_category.sql` (aman
+> diulang). Isinya kolom kategori Gratis Ongkir XTRA per produk (Simulasi Harga). Boleh sebelum atau sesudah
+> deploy: tanpa SQL ini dropdown kategori tetap menghitung, hanya pilihannya tidak ikut disimpan.
+
 > Sudah setup sebelum 24 November 2026? Jalankan sekali file `20261124000000_close_old_trial_claim.sql` (aman
 > diulang) **sesudah** aplikasi versi 23 November (daftar dengan no HP) live. Isinya menutup daftar lewat link versi
 > lama tanpa no HP. Kalau dijalankan sebelum deploy itu, semua pendaftaran lewat link ditolak sampai deploy.

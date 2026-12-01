@@ -1,12 +1,18 @@
 // Biaya admin per produk: dari kategori toko, atau isian manual. Fungsi murni (tanpa Supabase).
-import { XTRA_FEE_RATE, productKey } from './adsMath'
+import { productKey } from './adsMath'
 import type { FeeCategory, Product } from './types'
+import { findXtraCategory, xtraRateOf } from './xtraCategories'
 
 /** Nilai bawaan kalau produk belum pernah diisi (sama dengan bawaan halaman Simulasi). */
 export const DEFAULT_ADMIN_PCT = 8.25
 export const DEFAULT_XTRA = true
 
 type ProductFees = Pick<Product, 'admin_pct' | 'fee_category_id' | 'xtra'>
+
+/** Persen XTRA (pecahan) produk ini: sesuai kategori XTRA yang dipilih, atau perkiraan lama 4%. Batas per barang diabaikan. */
+export function productXtraRate(p: Pick<Product, 'xtra_category' | 'xtra_large'>): number {
+  return xtraRateOf(findXtraCategory(p.xtra_category), Boolean(p.xtra_large)).rate
+}
 
 /**
  * Persen admin yang berlaku untuk produk ini, atau null kalau belum pernah diisi.
@@ -32,7 +38,7 @@ export function productFeeComponents(products: Product[], categories: FeeCategor
     if (out.has(key)) continue
     const pct = effectiveAdminPct(p, categories)
     if (pct === null) continue
-    out.set(key, pct / 100 + ((p.xtra ?? DEFAULT_XTRA) ? XTRA_FEE_RATE : 0))
+    out.set(key, pct / 100 + ((p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p) : 0))
   }
   return out
 }

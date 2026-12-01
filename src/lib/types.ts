@@ -23,6 +23,10 @@ export interface Product {
   xtra?: boolean | null
   /** Kategori biaya admin (tabel fee_categories). null = isian manual. Ada setelah SQL 20261014 dijalankan. */
   fee_category_id?: number | null
+  /** Kategori Gratis Ongkir XTRA (kunci di src/lib/xtraCategories.ts). null = belum dipilih. Ada setelah SQL 20261201 dijalankan. */
+  xtra_category?: string | null
+  /** Produk ukuran khusus (tarif & batas XTRA lebih tinggi). */
+  xtra_large?: boolean | null
   updated_at: string
 }
 

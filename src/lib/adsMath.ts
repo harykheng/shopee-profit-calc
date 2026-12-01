@@ -563,6 +563,10 @@ export interface PriceSimInput {
   adminRate: number
   /** Ikut Gratis Ongkir XTRA. */
   xtra: boolean
+  /** Persen XTRA (pecahan) sesuai kategori produk; kosong = XTRA_FEE_RATE. */
+  xtraRate?: number
+  /** Batas biaya XTRA per barang (Rp); kosong/null = tanpa batas. */
+  xtraCap?: number | null
   /** Biaya proses pesanan per order (Rp, flat). */
   processFee: number
   /** Packaging per order (Rp). */
@@ -620,9 +624,10 @@ export function roundUpToThousand(value: number): number {
 export function simulatePrice(input: PriceSimInput): PriceSimResult {
   const { hpp, price, adminRate, xtra, processFee, packaging, realisticRoas, actualRoas } = input
   const targets = input.targets ?? DEFAULT_TARGETS
-  const xtraRate = xtra ? XTRA_FEE_RATE : 0
+  const xtraRate = xtra ? (input.xtraRate ?? XTRA_FEE_RATE) : 0
+  const xtraCap = xtra && input.xtraCap != null ? input.xtraCap : null
   const adminFee = price * adminRate
-  const xtraFee = price * xtraRate
+  const xtraFee = xtraCap !== null ? Math.min(price * xtraRate, xtraCap) : price * xtraRate
   const totalFee = adminFee + xtraFee + processFee
   const income = price - totalFee
   const profit = income - hpp - packaging
@@ -630,12 +635,18 @@ export function simulatePrice(input: PriceSimInput): PriceSimResult {
   const profitable = profit > 0
 
   // Harga = biaya tetap ÷ (1 − potongan % − porsi lain). Penyebut ≤ 0 → tidak mungkin.
+  // XTRA yang kena batas jadi biaya tetap: kalau harga hasil rumus persen melewati batas, hitung ulang
+  // dengan XTRA = batasnya (biaya XTRA tidak pernah turun saat harga naik, jadi hasilnya tetap satu).
   const fixedCost = hpp + processFee + packaging
-  const pctLeft = 1 - adminRate - xtraRate
   const priceFor = (share: number): SuggestedPrice | null => {
-    const denom = pctLeft - share
-    if (denom <= 0) return null
-    const exact = fixedCost / denom
+    const denom = 1 - adminRate - xtraRate - share
+    let exact = denom > 0 ? fixedCost / denom : Infinity
+    if (xtraCap !== null && exact * xtraRate > xtraCap) {
+      const capped = 1 - adminRate - share
+      if (capped <= 0) return null
+      exact = (fixedCost + xtraCap) / capped
+    }
+    if (!Number.isFinite(exact)) return null
     return { exact, rounded: roundUpToThousand(exact) }
   }
   const adShare = realisticRoas > 0 ? 1 / realisticRoas : Infinity
@@ -666,6 +677,9 @@ export interface AdGroupRowInput {
   price: number
   adminRate: number
   xtra: boolean
+  /** Persen & batas XTRA sesuai kategori; lihat PriceSimInput. */
+  xtraRate?: number
+  xtraCap?: number | null
   /** Perkiraan terjual per bulan; null = belum diketahui (mis. produk baru). */
   qty: number | null
 }
@@ -726,6 +740,8 @@ export function simulateAdGroup(input: {
       price: r.price,
       adminRate: r.adminRate,
       xtra: r.xtra,
+      xtraRate: r.xtraRate,
+      xtraCap: r.xtraCap,
       processFee: input.processFee,
       packaging: input.packaging,
       realisticRoas: 1,

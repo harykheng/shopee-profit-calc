@@ -4,12 +4,25 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Card, ErrorBox, inputClass } from '../components/ui'
 import { IconAlertCircle, IconPlus, IconSearch } from '../components/icons'
 import { RupiahInput } from '../components/pickers'
-import { XTRA_FEE_RATE, profitAtRoas, simulateAdGroup, type Targets } from '../lib/adsMath'
+import { profitAtRoas, simulateAdGroup, type Targets } from '../lib/adsMath'
 import { fetchItemsCreatedBetween, fetchLastSalePrice, fetchLatestOrderDate } from '../lib/api'
 import { formatMonth, formatNumber, formatPercent, formatRupiah, monthEnd, wibDay } from '../lib/format'
 import { effectiveAdminPct } from '../lib/feeCategories'
+import { findXtraCategory } from '../lib/xtraCategories'
 import type { FeeCategory, Product } from '../lib/types'
-import { DEFAULTS, DecimalInput, Field, Result, TOO_THIN, decimal, formatRoas, roundUp2 } from './simShared'
+import {
+  DEFAULTS,
+  DecimalInput,
+  Field,
+  Result,
+  TOO_THIN,
+  XtraPicker,
+  decimal,
+  formatRoas,
+  roundUp2,
+  xtraInputs,
+  type XtraChoice,
+} from './simShared'
 import { TrialSimBlocked, TrialSimNotice, useTrialSimulation, type SimGate } from '../components/trialSim'
 import { groupRowSimKey, productSimKey } from '../lib/trialLimits'
 
@@ -21,7 +34,7 @@ interface GroupRow {
   price: number | null
   hpp: number | null
   adminPct: number | null
-  xtra: boolean
+  xtra: XtraChoice
   /** Perkiraan terjual per bulan; null = belum diketahui. */
   qty: number | null
   note: string
@@ -121,6 +134,7 @@ export function AdGroupSim({
       if (known.length > 0) hpp = known.reduce((s, h) => s + h, 0) / known.length
     }
     const withFees = variants.find((v) => effectiveAdminPct(v, categories) !== null)
+    const withXtraCat = variants.find((v) => findXtraCategory(v.xtra_category) !== null)
     const key = `p${nextKey++}`
     setRows((r) => [
       ...r,
@@ -131,7 +145,11 @@ export function AdGroupSim({
         price: sold ? Math.round(sold.gmv / sold.qty) : null,
         hpp: hpp === null ? null : Math.round(hpp),
         adminPct: withFees ? (effectiveAdminPct(withFees, categories) ?? DEFAULTS.adminPct) : DEFAULTS.adminPct,
-        xtra: withFees?.xtra ?? DEFAULTS.xtra,
+        xtra: {
+          on: withFees?.xtra ?? DEFAULTS.xtra,
+          category: withXtraCat?.xtra_category ?? null,
+          large: Boolean(withXtraCat?.xtra_large),
+        },
         qty: sold ? sold.qty : null,
         note: sold
           ? `Terjual ${formatNumber(sold.qty)} di ${monthLabel}; harga & HPP rata-rata variasi yang terjual.`
@@ -155,7 +173,7 @@ export function AdGroupSim({
         price: null,
         hpp: null,
         adminPct: DEFAULTS.adminPct,
-        xtra: DEFAULTS.xtra,
+        xtra: { on: DEFAULTS.xtra, category: null, large: false },
         qty: null,
         note: 'Produk baru: isi harga jual dan HPP.',
       },
@@ -176,7 +194,7 @@ export function AdGroupSim({
             price: r.price as number,
             hpp: r.hpp as number,
             adminRate: (r.adminPct ?? 0) / 100,
-            xtra: r.xtra,
+            ...xtraInputs(r.xtra),
             qty: r.qty,
           })),
           processFee: processFee ?? 0,
@@ -428,10 +446,9 @@ function GroupRowCard({
           </span>
         </label>
       </div>
-      <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" checked={row.xtra} onChange={(e) => onChange({ xtra: e.target.checked })} className="h-5 w-5" />
-        Ikut Gratis Ongkir XTRA ({formatPercent(XTRA_FEE_RATE * 100)})
-      </label>
+      <div className="mt-3 max-w-xl text-sm">
+        <XtraPicker value={row.xtra} onChange={(xtra) => onChange({ xtra })} name={row.name || 'produk baru'} compact />
+      </div>
 
       {result ? (
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-t border-rule pt-3 text-sm">

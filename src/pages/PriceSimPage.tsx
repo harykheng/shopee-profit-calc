@@ -7,7 +7,6 @@ import { RupiahInput } from '../components/pickers'
 import {
   DEFAULT_FEE_RATE,
   DEFAULT_TARGETS,
-  XTRA_FEE_RATE,
   analyzeAds,
   priceLadder,
   productKey,
@@ -27,6 +26,7 @@ import {
   saveProductFees,
 } from '../lib/api'
 import { effectiveAdminPct } from '../lib/feeCategories'
+import { findXtraCategory, xtraRateOf } from '../lib/xtraCategories'
 import { resolveSettings, targetsOf } from '../lib/storeSettings'
 import { formatDate, formatPercent, formatRupiah } from '../lib/format'
 import { navigate } from '../lib/router'
@@ -47,6 +47,10 @@ import {
   formatRoas,
   roundUp2,
   useExtraFees,
+  XtraPicker,
+  xtraInputs,
+  xtraRateText,
+  type XtraChoice,
 } from './simShared'
 
 // Semua dihitung di browser. Yang disimpan hanya % admin & XTRA per produk (tombol Simpan).
@@ -56,7 +60,8 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   const [hpp, setHpp] = useState<number | null>(null)
   const [price, setPrice] = useState<number | null>(null)
   const [adminPct, setAdminPct] = useState<number | null>(DEFAULTS.adminPct)
-  const [xtra, setXtra] = useState(DEFAULTS.xtra)
+  const [xtraChoice, setXtraChoice] = useState<XtraChoice>({ on: DEFAULTS.xtra, category: null, large: false })
+  const xtra = xtraChoice.on
   const [processFee, setProcessFee] = useState<number | null>(DEFAULTS.processFee)
   const [packaging, setPackaging] = useState<number | null>(DEFAULTS.packaging)
   const [realisticRoas, setRealisticRoas] = useState<number | null>(DEFAULTS.realisticRoas)
@@ -124,7 +129,11 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     const cat = p.fee_category_id != null ? (categories.find((c) => c.id === p.fee_category_id) ?? null) : null
     setCategoryId(cat ? cat.id : null)
     setAdminPct(effective ?? DEFAULTS.adminPct)
-    setXtra(p.xtra ?? DEFAULTS.xtra)
+    setXtraChoice({
+      on: p.xtra ?? DEFAULTS.xtra,
+      category: findXtraCategory(p.xtra_category)?.key ?? null,
+      large: Boolean(p.xtra_large),
+    })
     setNotes({
       fees: cat
         ? `Dari kategori "${cat.name}".`
@@ -178,8 +187,14 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     setFeesSaving(true)
     setFeesError(null)
     try {
-      await saveProductFees(storeId, selected.product_name, adminPct, xtra, categoriesAvailable ? categoryId : undefined)
-      const patch = { admin_pct: adminPct, xtra, ...(categoriesAvailable ? { fee_category_id: categoryId } : {}) }
+      const xtraCat = xtraColumnsAvailable ? { key: xtraChoice.category, large: xtraChoice.large } : undefined
+      await saveProductFees(storeId, selected.product_name, adminPct, xtra, categoriesAvailable ? categoryId : undefined, xtraCat)
+      const patch = {
+        admin_pct: adminPct,
+        xtra,
+        ...(categoriesAvailable ? { fee_category_id: categoryId } : {}),
+        ...(xtraCat ? { xtra_category: xtraCat.key, xtra_large: xtraCat.large } : {}),
+      }
       setProducts((list) => (list ?? []).map((p) => (p.product_name === selected.product_name ? { ...p, ...patch } : p)))
       setSelected((p) => (p ? { ...p, ...patch } : p))
       setNotes((n) => ({ ...n, fees: 'Tersimpan untuk produk ini.' }))
@@ -191,6 +206,11 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     }
   }
 
+  // Kolom kategori XTRA ada di database (SQL 20261201). Belum ada → kategori dipakai menghitung, tidak disimpan.
+  const xtraColumnsAvailable = Boolean(products?.some((p) => 'xtra_category' in p))
+  const xtraIn = xtraInputs(xtraChoice)
+  const xtraRate = xtraRateOf(findXtraCategory(xtraChoice.category), xtraChoice.large)
+
   // Biaya tambahan ikut dihitung: yang persen ditambahkan ke % admin, yang rupiah ke biaya per order.
   const extra = extraFeeTotals(extraFees)
   const ready = hpp !== null && price !== null && price > 0 && realisticRoas !== null && realisticRoas > 0
@@ -199,7 +219,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
         hpp,
         price,
         adminRate: ((adminPct ?? 0) + extra.pct) / 100,
-        xtra,
+        ...xtraIn,
         processFee: (processFee ?? 0) + extra.rp,
         packaging: packaging ?? 0,
         realisticRoas,
@@ -214,7 +234,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
       ? priceLadder({
           hpp,
           adminRate: ((adminPct ?? 0) + extra.pct) / 100,
-          xtra,
+          ...xtraIn,
           processFee: (processFee ?? 0) + extra.rp,
           packaging: packaging ?? 0,
           realisticRoas,
@@ -436,20 +456,13 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                     disabled={categoryId !== null}
                   />
                 </Field>
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-control px-3 transition-colors hover:border-ink">
-                  <input
-                    type="checkbox"
-                    checked={xtra}
-                    onChange={(e) => {
-                      setXtra(e.target.checked)
-                      setFeesSaved(false)
-                    }}
-                    className="h-5 w-5"
-                  />
-                  <span>
-                    Ikut Gratis Ongkir XTRA <span className="num text-ink-3">({formatPercent(XTRA_FEE_RATE * 100)})</span>
-                  </span>
-                </label>
+                <XtraPicker
+                  value={xtraChoice}
+                  onChange={(next) => {
+                    setXtraChoice(next)
+                    setFeesSaved(false)
+                  }}
+                />
                 {selected && (
                   <div>
                     <Button
@@ -460,7 +473,10 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                     >
                       {feesSaving ? 'Menyimpan…' : 'Simpan untuk produk ini'}
                     </Button>
-                    <p className="mt-1 text-sm text-ink-3">% admin dan XTRA berlaku untuk semua variasi produk ini.</p>
+                    <p className="mt-1 text-sm text-ink-3">
+                      % admin dan XTRA{xtraColumnsAvailable ? ' (termasuk kategorinya)' : ''} berlaku untuk semua variasi produk
+                      ini.
+                    </p>
                     {feesSaved && (
                       <p className="mt-1 flex items-center gap-1.5 font-semibold text-gain">
                         <IconCheck size={18} />
@@ -519,7 +535,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                       <NotaLine
                         op="−"
                         label="Gratis Ongkir XTRA"
-                        detail={xtra ? `${formatPercent(XTRA_FEE_RATE * 100)} × harga jual` : 'tidak ikut'}
+                        detail={xtra ? xtraRateText(xtraRate) : 'tidak ikut'}
                         amount={formatRupiah(r.xtraFee)}
                       />
                       {extraFees

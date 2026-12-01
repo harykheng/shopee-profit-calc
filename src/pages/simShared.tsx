@@ -4,6 +4,15 @@ import { IconCornerDownRight, IconPlus, IconX } from '../components/icons'
 import { RupiahInput } from '../components/pickers'
 import { inputClass } from '../components/ui'
 import { extraFeeLabel, type ExtraFee } from '../lib/extraFees'
+import { formatRupiah } from '../lib/format'
+import {
+  XTRA_RATES_LABEL,
+  findXtraCategory,
+  xtraCategoryGroups,
+  xtraCategoryLabel,
+  xtraRateOf,
+  type XtraRate,
+} from '../lib/xtraCategories'
 
 export const DEFAULTS = {
   adminPct: 8.25,
@@ -291,6 +300,104 @@ export function ExtraFeesEditor({ fees, onChange }: { fees: ExtraFee[]; onChange
       </button>
       {fees.length > 0 && (
         <p className="mt-1 text-sm text-ink-3">Diingat di browser ini untuk semua produk di toko ini.</p>
+      )}
+    </div>
+  )
+}
+
+// --- Gratis Ongkir XTRA: ikut/tidak + kategori produk ---------------------------
+
+export interface XtraChoice {
+  on: boolean
+  /** Kunci kategori XTRA (src/lib/xtraCategories.ts); null = belum dipilih. */
+  category: string | null
+  large: boolean
+}
+
+/** Isian XTRA untuk simulatePrice / simulateAdGroup. */
+export function xtraInputs(c: XtraChoice): { xtra: boolean; xtraRate: number; xtraCap: number | null } {
+  const r = xtraRateOf(findXtraCategory(c.category), c.large)
+  return { xtra: c.on, xtraRate: r.rate, xtraCap: r.cap }
+}
+
+/** "9% × harga jual, maks Rp60.000 per barang" (atau "4% × harga jual" tanpa kategori). */
+export function xtraRateText(r: XtraRate): string {
+  return `${decimal(r.rate * 100)}% × harga jual${r.cap !== null ? `, maks ${formatRupiah(r.cap)} per barang` : ''}`
+}
+
+const XTRA_GROUPS = xtraCategoryGroups()
+
+export function XtraPicker({
+  value,
+  onChange,
+  name,
+  compact,
+}: {
+  value: XtraChoice
+  onChange: (next: XtraChoice) => void
+  /** Nama produk untuk label aksesibilitas (Grup iklan: satu pemilih per baris). */
+  name?: string
+  compact?: boolean
+}) {
+  const cat = findXtraCategory(value.category)
+  const rate = xtraRateOf(cat, value.large)
+  const suffix = name ? ` ${name}` : ''
+  return (
+    <div className="space-y-2">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-control px-3 transition-colors hover:border-ink">
+        <input
+          type="checkbox"
+          checked={value.on}
+          onChange={(e) => onChange({ ...value, on: e.target.checked })}
+          className="h-5 w-5"
+          aria-label={name ? `Ikut Gratis Ongkir XTRA${suffix}` : undefined}
+        />
+        <span>Ikut Gratis Ongkir XTRA</span>
+      </label>
+      {value.on && (
+        <>
+          <select
+            value={cat?.key ?? ''}
+            onChange={(e) => onChange({ ...value, category: e.target.value || null })}
+            aria-label={`Kategori produk untuk Gratis Ongkir XTRA${suffix}`}
+            className={inputClass}
+          >
+            <option value="">Pilih kategori produk… (sementara 4%)</option>
+            {XTRA_GROUPS.map((g) => (
+              <optgroup key={g.group} label={g.group}>
+                {g.items.map((c) => (
+                  <option key={c.key} value={c.key} title={c.detail ?? undefined}>
+                    {xtraCategoryLabel(c)} ({decimal(value.large ? c.pctLarge : c.pct)}%)
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          {cat && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={value.large}
+                onChange={(e) => onChange({ ...value, large: e.target.checked })}
+                className="h-5 w-5"
+              />
+              <span>
+                Produk ukuran khusus <span className="num text-ink-3">({decimal(cat.pctLarge)}%)</span>
+              </span>
+            </label>
+          )}
+          {!compact && (
+            <p className="text-sm text-ink-3">
+              {cat ? (
+                <>
+                  Maks {formatRupiah(rate.cap ?? 0)} per barang. Sesuai {XTRA_RATES_LABEL}.
+                </>
+              ) : (
+                <>Biaya XTRA sekarang berbeda per kategori produk (1,5%–13%). Pilih kategori supaya hitungannya tepat.</>
+              )}
+            </p>
+          )}
+        </>
       )}
     </div>
   )

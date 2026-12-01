@@ -53,6 +53,21 @@ describe('productFeeComponents', () => {
     expect(m.get('bando')).toBeCloseTo(0.04)
     expect(m.has('baru')).toBe(false)
   })
+
+  it('XTRA memakai tarif kategori XTRA yang dipilih (ukuran biasa / khusus)', () => {
+    const m = productFeeComponents(
+      [
+        product('Serum', { fee_category_id: 1, xtra: true, xtra_category: 'perawatan-kecantikan-perawatan-wajah' }),
+        product('Kasur', { admin_pct: 5, xtra: true, xtra_category: 'perlengkapan-rumah-kamar-tidur', xtra_large: true }),
+        product('Lama', { admin_pct: 5, xtra: true, xtra_category: 'kunci-yang-sudah-tidak-ada' }),
+      ],
+      cats,
+    )
+    expect(m.get('serum')).toBeCloseTo(0.1 + 0.09)
+    expect(m.get('kasur')).toBeCloseTo(0.05 + 0.115)
+    // Kunci yang tidak dikenal (tabel diganti) → perkiraan lama.
+    expect(m.get('lama')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
+  })
   it('XTRA kosong dianggap ikut (sama dengan bawaan Simulasi)', () => {
     expect(productFeeComponents([product('X', { admin_pct: 5 })], cats).get('x')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
   })

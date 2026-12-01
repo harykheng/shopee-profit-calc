@@ -6,7 +6,7 @@ dulu sebelum mengubah kode. Untuk **pemakai aplikasi**: [PANDUAN.md](PANDUAN.md)
 toko, pantau error): [OPERASI.md](OPERASI.md). Fakta produk: [PRODUCT.md](PRODUCT.md). Sistem desain:
 [DESIGN.md](DESIGN.md).
 
-Terakhir diperbarui: 27 November 2026 (Download rekap .md di Rekap).
+Terakhir diperbarui: 1 Desember 2026 (kategori Gratis Ongkir XTRA di Simulasi Harga).
 
 ---
 
@@ -130,6 +130,7 @@ Migration (jalankan berurutan; file baru ditandai):
 | `20261005000000_all_order_statuses.sql` | Semua status pesanan (selesai/proses/batal) + "Pesanan masuk" |
 | `20261006000000_ads.sql` | Laporan & baris data iklan |
 | `20261007000000_product_fee_settings.sql` | `admin_pct` & `xtra` per produk |
+| **`20261201000000_product_xtra_category.sql`** | `products.xtra_category` (kunci dari `src/lib/xtraCategories.ts`) & `products.xtra_large` (ukuran khusus). Kolom di tabel yang sudah ada: RLS, ekspor & hapus ikut. Boleh sebelum/sesudah deploy: tanpa SQL ini dropdown tetap menghitung, kategorinya saja tidak disimpan |
 | `20261012000000_multi_tenant.sql` | `store_members`, `active_until`, RLS per toko |
 | `20261013000000_read_only_when_expired.sql` | Baca saja kalau langganan habis |
 | `20261014000000_fee_categories.sql` | Kategori biaya admin |
@@ -182,7 +183,8 @@ selisih < Rp1 karena pembulatan. **ID Produk** di Excel penghasilan = **Kode Pro
 
 Konstanta (`src/lib/adsMath.ts`, sebagian bisa diubah per toko lewat `store_settings`):
 `ADS_TARGET_PROFIT = 5%`, `PRICE_TARGET_MARGIN = 20%`, `DEFAULT_FEE_RATE = 15%`,
-`MIN_SALES_FOR_VERDICT = 3`, `HERO_FACTOR = 1,2`, `MAX_TARGET_ROAS = 50`, `XTRA_FEE_RATE = 4%`,
+`MIN_SALES_FOR_VERDICT = 3`, `HERO_FACTOR = 1,2`, `MAX_TARGET_ROAS = 50`, `XTRA_FEE_RATE = 4%` (hanya kalau
+kategori XTRA belum dipilih),
 `MIN_LINES_FOR_ACTUAL_FEE = 3`. Rekap: `THIN_MARGIN = 10%` (`recapMath.ts`), `MAX_SHIFT_DAYS = 2`.
 
 **Status bulan** "Angka final" kalau: laporan penghasilan ada, semua uang cair ketemu pesanannya
@@ -222,8 +224,12 @@ iklan (`resolveProductFee`; ID Produk dicari dari nama di laporan penghasilan). 
 Sengaja hanya cek untung: tanpa data dilihat/klik (export Performa Produk belum dibaca), jadi tidak ada
 "perkiraan untung kalau diiklankan". Tahap 2 (belum): parser Performa Produk untuk konversi, butuh tabel baru.
 
-**Simulasi Harga** — potongan per komponen: admin % × harga + XTRA 4% × harga + biaya proses tetap per
-order (bawaan Rp1.250) + packaging. Saran harga dari modal (`priceLadder`), Grup iklan
+**Simulasi Harga** — potongan per komponen: admin % × harga + XTRA + biaya proses tetap per
+order (bawaan Rp1.250) + packaging. XTRA = min(% kategori × harga, batas per barang): tabel
+`src/lib/xtraCategories.ts` (tarif Shopee mulai 1 Des 2026 Non-Mall / 1 Jan 2027 Mall; ukuran biasa
+1,5–11% maks Rp60.000, ukuran khusus 3,5–13% maks Rp80.000; sumber seller.shopee.co.id/edu/article/24877).
+Kategori belum dipilih → 4% tanpa batas. Saran harga: kalau XTRA kena batas, batasnya dihitung sebagai biaya
+tetap. Halaman Iklan (`productFeeComponents`) memakai % kategori XTRA produk (tanpa batas). Saran harga dari modal (`priceLadder`), Grup iklan
 (`simulateAdGroup`, tidak disimpan).
 
 ## 7. Halaman
@@ -304,6 +310,7 @@ npm run build
 | (16 Nov) | **Panduan pengguna baru** (`src/lib/onboarding.ts`, `src/components/Onboarding.tsx`): Upload laporan Shopee → Masukkan HPP → Lihat hasil keuntungan, menggantikan layar "3 langkah" lama di Rekap kosong (yang hilang setelah file pertama sehingga langkah HPP tidak pernah terlihat). Langkah dari data (`fetchSetupProgress`: ada pesanan, ada penghasilan, jumlah produk & HPP kosong). Tampil kalau belum ada pesanan/penghasilan, atau HPP belum ada sama sekali / panduan sudah pernah tampil di perangkat ini (`localStorage onboarding:<toko>`); toko lama dengan produk baru tanpa HPP tidak kena (urusan pengingat bulanan). Selesai = upload + HPP lengkap → Rekap langsung tampil + kartu "3 dari 3 langkah selesai" di hari itu. Selama panduan tampil, kartu pengingat bulanan disembunyikan; Upload & HPP menampilkan baris langkah. Simpan HPP kini memanggil `notifyDataChanged`. Tanpa SQL. |
 | (18 Nov) | Pelanggan: tombol **Reset data** per toko (`ResetDataDialog`, `src/lib/storeReset.ts`): kosongkan pesanan, penghasilan, produk & HPP, biaya, iklan, simulasi terpakai; nama toko/akun/langganan/pengaturan tetap; konfirmasi dengan mengetik nama toko. Hanya pengelola (di Rekap/panduan pelanggan sengaja tidak ada: uji coba bisa memakainya untuk melewati batas 1 bulan data). SQL 20261118. |
 | (27 Nov) | Rekap: tombol **Download rekap (.md)** (`src/lib/recapExport.ts`): untung, status bulan + hal yang belum lengkap, diagnosa, hitungan dari omzet, per bulan, per produk (urut paling untung), cara membaca, contoh pertanyaan untuk Claude. Angka Bab 1–2 kini dihitung satu fungsi `recapSummary` (halaman & file sama; rumus tidak berubah). Tanpa data pembeli, tanpa bab iklan. Dibuat di browser. Tanpa SQL. |
+| (1 Des) | Simulasi Harga: biaya Gratis Ongkir XTRA **per kategori produk Shopee** (dropdown `XtraPicker` di Satu produk & tiap baris Grup iklan, + ukuran khusus) menggantikan 4% tetap. Tabel tarif di kode (`src/lib/xtraCategories.ts`, 278 baris dari artikel Seller Centre; baris sepeda motor di halaman Shopee tertulis di bawah Perlengkapan Rumah, di sini kategori Sepeda Motor). `simulatePrice` / `simulateAdGroup` terima `xtraRate` + `xtraCap`. Kategori disimpan per produk lewat tombol Simpan. SQL 20261201. |
 | (17 Nov) | Data sample Cek cepat evaluasi 11.11: `npm run sample:1111` (`scripts/make-sample-1111.mjs`) → `sample-store/cek-cepat-1111/` (export pesanan 1–14 Nov + data iklan 2 periode 7 hari). Katalog/SKU/HPP sama dengan `npm run sample`; skenario: harga promo menaikkan ROAS balik modal (Sunscreen turun ke Lanjut, pantau; Micellar Stop), batal tinggi (Paket Hemat Stop), iklan tanpa penjualan (Hair Serum Stop), produk baru tanpa HPP (Glow Kit, Isi HPP). Tanpa SQL, tanpa perubahan aplikasi. |
 | (18 Nov) | Data sample "laris belum tentu untung": `npm run sample:2produk` (`scripts/make-sample-2produk.mjs`) → `sample-store/2-produk/` (export pesanan + penghasilan "Sudah Dilepas" .xlsx Oktober 2026, 2 produk, 1 barang per pesanan; potongan per unit A Rp8.000, B Rp12.000 dari uang masuk asli). Tanpa SQL, tanpa perubahan aplikasi. |
 

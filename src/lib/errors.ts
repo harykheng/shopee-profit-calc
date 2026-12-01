@@ -35,6 +35,7 @@ const MISSING_MIGRATIONS: [match: (lower: string) => boolean, file: string][] = 
     (l) => l.includes('admin_pct') || l.includes("'xtra'") || l.includes('column products.xtra'),
     '20261007000000_product_fee_settings.sql',
   ],
+  [(l) => l.includes('xtra_category') || l.includes('xtra_large'), '20261201000000_product_xtra_category.sql'],
   [
     (l) => (l.includes('fee_categories') || l.includes('fee_category_id')) && (l.includes('does not exist') || l.includes('schema cache')),
     '20261014000000_fee_categories.sql',
