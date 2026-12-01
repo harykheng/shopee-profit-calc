@@ -1,32 +1,37 @@
-// Biaya admin per produk: dari kategori toko, atau isian manual. Fungsi murni (tanpa Supabase).
+// Biaya admin & XTRA per produk: dari kategori toko, isian manual, atau kategori produk Shopee.
+// Fungsi murni (tanpa Supabase).
 import { productKey } from './adsMath'
+import { findShopeeCategory, xtraRateOf } from './shopeeCategories'
 import type { FeeCategory, Product } from './types'
-import { findXtraCategory, xtraRateOf } from './xtraCategories'
 
 /** Nilai bawaan kalau produk belum pernah diisi (sama dengan bawaan halaman Simulasi). */
 export const DEFAULT_ADMIN_PCT = 8.25
 export const DEFAULT_XTRA = true
 
-type ProductFees = Pick<Product, 'admin_pct' | 'fee_category_id' | 'xtra'>
+type ProductFees = Pick<Product, 'admin_pct' | 'fee_category_id' | 'xtra' | 'xtra_category'>
 
 /**
  * Persen XTRA (pecahan) produk ini: sesuai kategori XTRA yang dipilih (belum dipilih = kelompok E 9%),
  * dikurangi selisih tarif toko. Batas per barang diabaikan.
  */
 export function productXtraRate(p: Pick<Product, 'xtra_category' | 'xtra_large'>, xtraDiscount = 0): number {
-  return xtraRateOf(findXtraCategory(p.xtra_category), Boolean(p.xtra_large), xtraDiscount).rate
+  return xtraRateOf(findShopeeCategory(p.xtra_category), Boolean(p.xtra_large), xtraDiscount).rate
 }
 
 /**
- * Persen admin yang berlaku untuk produk ini, atau null kalau belum pernah diisi.
- * Kategori menang atas isian manual; kategori yang sudah dihapus jatuh kembali ke isian manual.
+ * Persen admin yang berlaku untuk produk ini, atau null kalau belum pernah diisi. Urutan:
+ * 1. kategori biaya admin buatan toko (yang sudah dihapus dilewati),
+ * 2. isian manual (admin_pct),
+ * 3. kategori produk Shopee (tabel admin Non-Star/Star/Star+); disimpan dengan admin_pct kosong
+ *    supaya ikut kalau tabelnya diperbarui.
  */
-export function effectiveAdminPct(p: ProductFees, categories: FeeCategory[]): number | null {
+export function effectiveAdminPct(p: Partial<ProductFees>, categories: FeeCategory[]): number | null {
   if (p.fee_category_id !== null && p.fee_category_id !== undefined) {
     const cat = categories.find((c) => c.id === p.fee_category_id)
     if (cat) return Number(cat.admin_pct)
   }
-  return p.admin_pct !== null && p.admin_pct !== undefined ? Number(p.admin_pct) : null
+  if (p.admin_pct !== null && p.admin_pct !== undefined) return Number(p.admin_pct)
+  return findShopeeCategory(p.xtra_category)?.adminPct ?? null
 }
 
 /**

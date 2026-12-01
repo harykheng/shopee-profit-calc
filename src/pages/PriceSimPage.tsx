@@ -26,7 +26,7 @@ import {
   saveProductFees,
 } from '../lib/api'
 import { effectiveAdminPct } from '../lib/feeCategories'
-import { findXtraCategory, xtraRateOf } from '../lib/xtraCategories'
+import { findShopeeCategory, xtraRateOf } from '../lib/shopeeCategories'
 import { resolveSettings, targetsOf } from '../lib/storeSettings'
 import { formatDate, formatPercent, formatRupiah } from '../lib/format'
 import { navigate } from '../lib/router'
@@ -47,6 +47,9 @@ import {
   formatRoas,
   roundUp2,
   useExtraFees,
+  ADMIN_SOURCE_TEXT,
+  CategoryCombobox,
+  InfoTip,
   XtraPicker,
   xtraInputs,
   xtraRateText,
@@ -59,7 +62,9 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   const store = stores.find((s) => s.id === storeId) ?? null
   const [hpp, setHpp] = useState<number | null>(null)
   const [price, setPrice] = useState<number | null>(null)
+  // Persen admin isian sendiri. Dipakai kalau tidak ada kategori toko & kategori produk Shopee, atau dipilih "Isi sendiri".
   const [adminPct, setAdminPct] = useState<number | null>(DEFAULTS.adminPct)
+  const [adminManual, setAdminManual] = useState(false)
   const [xtraChoice, setXtraChoice] = useState<XtraChoice>({ on: DEFAULTS.xtra, category: null, large: false })
   const xtra = xtraChoice.on
   const [processFee, setProcessFee] = useState<number | null>(DEFAULTS.processFee)
@@ -88,6 +93,12 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   const [targets, setTargets] = useState<Targets>(DEFAULT_TARGETS)
   // Selisih tarif XTRA toko dari tabel Shopee (Akun → Pengaturan hitungan), pecahan.
   const [xtraDiscount, setXtraDiscount] = useState(0)
+
+  // Biaya admin yang berlaku: kategori buatan toko > isian sendiri > kategori produk Shopee.
+  const shopeeCat = findShopeeCategory(xtraChoice.category)
+  const storeCat = categoryId !== null ? (categories.find((c) => c.id === categoryId) ?? null) : null
+  const adminMode: 'toko' | 'kategori' | 'manual' = storeCat ? 'toko' : shopeeCat && !adminManual ? 'kategori' : 'manual'
+  const effectiveAdmin = storeCat ? Number(storeCat.admin_pct) : adminMode === 'kategori' && shopeeCat ? shopeeCat.adminPct : adminPct
 
   useEffect(() => {
     if (!storeId) return
@@ -135,13 +146,12 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     setSimOrigin({ key: productSimKey(p.product_name), hpp: p.hpp === null ? null : Number(p.hpp) })
     const effective = effectiveAdminPct(p, categories)
     const cat = p.fee_category_id != null ? (categories.find((c) => c.id === p.fee_category_id) ?? null) : null
+    const shopeeCat = findShopeeCategory(p.xtra_category)
     setCategoryId(cat ? cat.id : null)
     setAdminPct(effective ?? DEFAULTS.adminPct)
-    setXtraChoice({
-      on: p.xtra ?? DEFAULTS.xtra,
-      category: findXtraCategory(p.xtra_category)?.key ?? null,
-      large: Boolean(p.xtra_large),
-    })
+    // admin_pct kosong + kategori produk Shopee = admin ikut kategori; admin_pct terisi = isian sendiri.
+    setAdminManual(!shopeeCat || (p.admin_pct !== null && p.admin_pct !== undefined))
+    setXtraChoice({ on: p.xtra ?? DEFAULTS.xtra, category: shopeeCat?.key ?? null, large: Boolean(p.xtra_large) })
     setNotes({
       fees: cat
         ? `Dari kategori "${cat.name}".`
@@ -174,6 +184,29 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     }))
   }
 
+  /** Kategori produk Shopee dipilih: biaya admin ikut kategori (kecuali sedang memakai kategori buatan toko). */
+  const chooseShopeeCategory = (key: string | null) => {
+    setXtraChoice((x) => ({ ...x, category: key }))
+    if (key) setAdminManual(false)
+    else if (shopeeCat) setAdminPct(shopeeCat.adminPct)
+    setFeesSaved(false)
+  }
+
+  /** Pilihan di dropdown Biaya admin: 'kategori' (ikut kategori produk), 'manual', atau 'toko:<id>'. */
+  const chooseAdmin = (v: string) => {
+    if (v.startsWith('toko:')) return chooseCategory(Number(v.slice(5)))
+    setCategoryId(null)
+    setFeesSaved(false)
+    if (v === 'manual') {
+      setAdminPct(effectiveAdmin)
+      setAdminManual(true)
+      setNotes((n) => ({ ...n, fees: 'Isian sendiri.' }))
+    } else {
+      setAdminManual(false)
+      setNotes((n) => ({ ...n, fees: undefined }))
+    }
+  }
+
   const chooseCategory = (id: number | null) => {
     const cat = id === null ? null : (categories.find((c) => c.id === id) ?? null)
     setCategoryId(cat ? cat.id : null)
@@ -191,14 +224,16 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   }
 
   const saveFees = async () => {
-    if (!storeId || !selected || adminPct === null) return
+    if (!storeId || !selected || effectiveAdmin === null) return
     setFeesSaving(true)
     setFeesError(null)
     try {
       const xtraCat = xtraColumnsAvailable ? { key: xtraChoice.category, large: xtraChoice.large } : undefined
-      await saveProductFees(storeId, selected.product_name, adminPct, xtra, categoriesAvailable ? categoryId : undefined, xtraCat)
+      // Admin ikut kategori produk: disimpan kosong supaya ikut kalau tabel Shopee diperbarui.
+      const adminToSave = adminMode === 'kategori' && xtraCat ? null : effectiveAdmin
+      await saveProductFees(storeId, selected.product_name, adminToSave, xtra, categoriesAvailable ? categoryId : undefined, xtraCat)
       const patch = {
-        admin_pct: adminPct,
+        admin_pct: adminToSave,
         xtra,
         ...(categoriesAvailable ? { fee_category_id: categoryId } : {}),
         ...(xtraCat ? { xtra_category: xtraCat.key, xtra_large: xtraCat.large } : {}),
@@ -214,10 +249,10 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     }
   }
 
-  // Kolom kategori XTRA ada di database (SQL 20261201). Belum ada → kategori dipakai menghitung, tidak disimpan.
+  // Kolom kategori produk ada di database (SQL 20261201). Belum ada → kategori dipakai menghitung, tidak disimpan.
   const xtraColumnsAvailable = Boolean(products?.some((p) => 'xtra_category' in p))
   const xtraIn = xtraInputs(xtraChoice, xtraDiscount)
-  const xtraRate = xtraRateOf(findXtraCategory(xtraChoice.category), xtraChoice.large, xtraDiscount)
+  const xtraRate = xtraRateOf(shopeeCat, xtraChoice.large, xtraDiscount)
 
   // Biaya tambahan ikut dihitung: yang persen ditambahkan ke % admin, yang rupiah ke biaya per order.
   const extra = extraFeeTotals(extraFees)
@@ -226,7 +261,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     ? simulatePrice({
         hpp,
         price,
-        adminRate: ((adminPct ?? 0) + extra.pct) / 100,
+        adminRate: ((effectiveAdmin ?? 0) + extra.pct) / 100,
         ...xtraIn,
         processFee: (processFee ?? 0) + extra.rp,
         packaging: packaging ?? 0,
@@ -241,7 +276,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     hpp !== null && hpp > 0 && (price === null || price === 0) && realisticRoas !== null && realisticRoas > 0
       ? priceLadder({
           hpp,
-          adminRate: ((adminPct ?? 0) + extra.pct) / 100,
+          adminRate: ((effectiveAdmin ?? 0) + extra.pct) / 100,
           ...xtraIn,
           processFee: (processFee ?? 0) + extra.rp,
           packaging: packaging ?? 0,
@@ -304,7 +339,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
           <summary className="inline-flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 rounded-full border-2 border-control bg-paper px-5 py-2 font-semibold text-ink transition-colors hover:border-ink">
             Kategori biaya admin
             <span className="font-normal text-ink-2">
-              {categories.length === 0 ? '· belum ada, buat dulu supaya biaya admin tiap produk tepat' : `· ${categories.length} kategori`}
+              {categories.length === 0 ? '· opsional, untuk tarif khusus tokomu' : `· ${categories.length} kategori`}
             </span>
             <IconChevronDown size={16} className="chev" />
           </summary>
@@ -440,34 +475,61 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                 >
                   <RupiahInput value={price} onCommit={setPrice} ariaLabel="Harga jual" />
                 </Field>
-                {categoriesAvailable && categories.length > 0 && (
-                  <Field label="Kategori biaya admin" hint="Daftar kategori diatur di bagian atas halaman ini.">
-                    <select
-                      value={categoryId ?? ''}
-                      onChange={(e) => chooseCategory(e.target.value === '' ? null : Number(e.target.value))}
-                      aria-label="Kategori biaya admin"
-                      className={inputClass}
-                    >
-                      <option value="">Isi persen sendiri</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({decimal(c.admin_pct)}%)
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                )}
-                <Field label="Biaya admin" note={notes.fees}>
-                  <DecimalInput
-                    value={adminPct}
-                    onCommit={(v) => {
-                      setAdminPct(v)
-                      setFeesSaved(false)
-                    }}
-                    ariaLabel="Biaya admin (persen)"
-                    suffix="%"
-                    disabled={categoryId !== null}
+                <Field
+                  label="Kategori produk"
+                  note={selected && shopeeCat && selected.xtra_category === shopeeCat.key ? 'Tersimpan untuk produk ini.' : undefined}
+                >
+                  <CategoryCombobox
+                    value={xtraChoice.category}
+                    onChange={chooseShopeeCategory}
+                    ariaLabel="Kategori produk Shopee"
+                    discount={xtraDiscount}
+                    large={xtraChoice.large}
                   />
+                </Field>
+                <Field label="Biaya admin" note={notes.fees}>
+                  {shopeeCat || (categoriesAvailable && categories.length > 0) ? (
+                    <div className="relative flex items-center gap-1">
+                      <select
+                        value={storeCat ? `toko:${storeCat.id}` : adminMode}
+                        onChange={(e) => chooseAdmin(e.target.value)}
+                        aria-label="Biaya admin"
+                        className={`${inputClass} min-w-0 flex-1`}
+                      >
+                        {shopeeCat && (
+                          <option value="kategori">Ikut kategori ({decimal(shopeeCat.adminPct)}%)</option>
+                        )}
+                        {categoriesAvailable && categories.length > 0 && (
+                          <optgroup label="Kategori buatan toko">
+                            {categories.map((c) => (
+                              <option key={c.id} value={`toko:${c.id}`}>
+                                {c.name} ({decimal(c.admin_pct)}%)
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <option value="manual">Isi sendiri{adminMode === 'manual' ? ` (${decimal(adminPct ?? 0)}%)` : ''}</option>
+                      </select>
+                      <InfoTip label="Tentang biaya admin">
+                        {shopeeCat ? `${ADMIN_SOURCE_TEXT} ` : ''}
+                        Kategori buatan toko (mis. tarif khusus insentif UMK) diatur di "Kategori biaya admin" di atas halaman
+                        ini.
+                      </InfoTip>
+                    </div>
+                  ) : null}
+                  {adminMode === 'manual' && (
+                    <div className={shopeeCat || (categoriesAvailable && categories.length > 0) ? 'mt-2' : ''}>
+                      <DecimalInput
+                        value={adminPct}
+                        onCommit={(v) => {
+                          setAdminPct(v)
+                          setFeesSaved(false)
+                        }}
+                        ariaLabel="Biaya admin (persen)"
+                        suffix="%"
+                      />
+                    </div>
+                  )}
                 </Field>
                 <XtraPicker
                   discount={xtraDiscount}
@@ -483,13 +545,12 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                       variant="secondary"
                       className="w-full"
                       onClick={saveFees}
-                      disabled={feesSaving || adminPct === null}
+                      disabled={feesSaving || effectiveAdmin === null}
                     >
                       {feesSaving ? 'Menyimpan…' : 'Simpan untuk produk ini'}
                     </Button>
                     <p className="mt-1 text-sm text-ink-3">
-                      % admin dan XTRA{xtraColumnsAvailable ? ' (termasuk kategorinya)' : ''} berlaku untuk semua variasi produk
-                      ini.
+                      Kategori produk, % admin, dan XTRA berlaku untuk semua variasi produk ini.
                     </p>
                     {feesSaved && (
                       <p className="mt-1 flex items-center gap-1.5 font-semibold text-gain">
@@ -542,8 +603,8 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                       <NotaLine
                         op="−"
                         label="Biaya admin"
-                        detail={`${decimal(adminPct ?? 0)}% × harga jual`}
-                        amount={formatRupiah(((price ?? 0) * (adminPct ?? 0)) / 100)}
+                        detail={`${decimal(effectiveAdmin ?? 0)}% × harga jual`}
+                        amount={formatRupiah(((price ?? 0) * (effectiveAdmin ?? 0)) / 100)}
                       />
                       <NotaLine op="−" label="Biaya proses pesanan" detail="per order" amount={formatRupiah(processFee ?? 0)} />
                       <NotaLine

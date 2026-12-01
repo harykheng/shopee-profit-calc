@@ -197,7 +197,8 @@ export async function fetchLatestOrderDate(storeId: number): Promise<string | nu
 export async function saveProductFees(
   storeId: number,
   productName: string,
-  adminPct: number,
+  /** null = admin ikut kategori produk Shopee (xtra_category). */
+  adminPct: number | null,
   xtra: boolean,
   categoryId?: number | null,
   xtraCategory?: { key: string | null; large: boolean },

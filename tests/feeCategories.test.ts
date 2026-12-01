@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeAds, referenceFeeComponent, type AdOrderLine } from '../src/lib/adsMath'
-import { DEFAULT_XTRA_PCT } from '../src/lib/xtraCategories'
+import { DEFAULT_XTRA_PCT } from '../src/lib/shopeeCategories'
 
 // Kategori XTRA belum dipilih = kelompok E (9%).
 const XTRA_DEFAULT = DEFAULT_XTRA_PCT / 100
@@ -36,6 +36,13 @@ describe('effectiveAdminPct', () => {
   it('kategori sudah dihapus: kembali ke isian manual', () => {
     expect(effectiveAdminPct({ admin_pct: 6, fee_category_id: 99 }, cats)).toBe(6)
     expect(effectiveAdminPct({ admin_pct: null, fee_category_id: 99 }, cats)).toBeNull()
+  })
+  it('kategori produk Shopee: dipakai kalau tidak ada kategori toko dan isian manual', () => {
+    const tubuh = 'perawatan-kecantikan-perawatan-tubuh'
+    expect(effectiveAdminPct({ admin_pct: null, xtra_category: tubuh }, cats)).toBe(8.25)
+    expect(effectiveAdminPct({ admin_pct: 6, xtra_category: tubuh }, cats)).toBe(6)
+    expect(effectiveAdminPct({ fee_category_id: 1, xtra_category: tubuh }, cats)).toBe(10)
+    expect(effectiveAdminPct({ xtra_category: 'tidak-ada' }, cats)).toBeNull()
   })
   it('belum pernah diisi: null', () => {
     expect(effectiveAdminPct({}, cats)).toBeNull()

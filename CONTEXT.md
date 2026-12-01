@@ -131,7 +131,7 @@ Migration (jalankan berurutan; file baru ditandai):
 | `20261006000000_ads.sql` | Laporan & baris data iklan |
 | `20261007000000_product_fee_settings.sql` | `admin_pct` & `xtra` per produk |
 | **`20261201010000_store_xtra_discount.sql`** | `store_settings.xtra_discount_pct` (0–10 poin persen): tarif XTRA toko lebih rendah dari tabel Shopee, berlaku untuk semua kategori XTRA, termasuk bawaan 9% kalau kategori belum dipilih. Boleh sebelum/sesudah deploy: tanpa SQL ini selisih = 0, dan menyimpan selisih ≠ 0 ditolak dengan petunjuk SQL |
-| **`20261201000000_product_xtra_category.sql`** | `products.xtra_category` (kunci dari `src/lib/xtraCategories.ts`) & `products.xtra_large` (ukuran khusus). Kolom di tabel yang sudah ada: RLS, ekspor & hapus ikut. Boleh sebelum/sesudah deploy: tanpa SQL ini dropdown tetap menghitung, kategorinya saja tidak disimpan |
+| **`20261201000000_product_xtra_category.sql`** | `products.xtra_category` (kunci kategori produk Shopee dari `src/lib/shopeeCategories.ts`, untuk admin & XTRA) & `products.xtra_large` (ukuran khusus). Kolom di tabel yang sudah ada: RLS, ekspor & hapus ikut. Boleh sebelum/sesudah deploy: tanpa SQL ini dropdown tetap menghitung, kategorinya saja tidak disimpan |
 | `20261012000000_multi_tenant.sql` | `store_members`, `active_until`, RLS per toko |
 | `20261013000000_read_only_when_expired.sql` | Baca saja kalau langganan habis |
 | `20261014000000_fee_categories.sql` | Kategori biaya admin |
@@ -226,9 +226,15 @@ Sengaja hanya cek untung: tanpa data dilihat/klik (export Performa Produk belum 
 "perkiraan untung kalau diiklankan". Tahap 2 (belum): parser Performa Produk untuk konversi, butuh tabel baru.
 
 **Simulasi Harga** — potongan per komponen: admin % × harga + XTRA + biaya proses tetap per
-order (bawaan Rp1.250) + packaging. XTRA = min(% kategori × harga, batas per barang): tabel
-`src/lib/xtraCategories.ts` (tarif Shopee mulai 1 Des 2026 Non-Mall / 1 Jan 2027 Mall; ukuran biasa
-1,5–11% maks Rp60.000, ukuran khusus 3,5–13% maks Rp80.000; sumber seller.shopee.co.id/edu/article/24877).
+order (bawaan Rp1.250) + packaging. **Kategori produk Shopee** (`src/lib/shopeeCategories.ts`, 321 pilihan,
+disimpan di `products.xtra_category`) mengisi admin & XTRA sekaligus; dicari lewat `CategoryCombobox`
+(nama, sub kategori, jenis produk). Admin: tabel Non-Star/Star/Star+ (seller.shopee.co.id/edu/article/15965;
+Shopee Mall tidak ada → Isi sendiri / kategori buatan toko). Urutan admin (`effectiveAdminPct`): kategori buatan
+toko > `admin_pct` (isian sendiri) > kategori produk Shopee (disimpan dengan `admin_pct` null supaya ikut tabel).
+XTRA = min(% kategori × harga, batas per barang) (tarif mulai 1 Des 2026 Non-Mall / 1 Jan 2027 Mall; ukuran biasa
+1,5–11% maks Rp60.000, ukuran khusus 3,5–13% maks Rp80.000; seller.shopee.co.id/edu/article/24877). Kedua tabel
+digabung per jenis produk; sub kategori yang tarifnya beda antar jenis dipecah (kunci `<sub>--<jenis pertama>`).
+Kategori tanpa tarif XTRA (Bahan Pokok, Tiket, dll.) → bawaan.
 Kategori belum dipilih → seperti kelompok E (`DEFAULT_XTRA_PCT` 9% / 11%, dengan batas; keputusan pemilik
 1 Des 2026, 4% lama terlalu rendah). Persen kategori (termasuk bawaan) dikurangi `store_settings.xtra_discount_pct`
 (selisih tarif toko; contoh Harel Beauty: Perawatan Tubuh tabel 9%, pesanan asli 7,5% → 1,5; tarif lama
@@ -317,6 +323,7 @@ npm run build
 | (1 Des) | Simulasi Harga: biaya Gratis Ongkir XTRA **per kategori produk Shopee** (dropdown `XtraPicker` di Satu produk & tiap baris Grup iklan, + ukuran khusus) menggantikan 4% tetap. Tabel tarif di kode (`src/lib/xtraCategories.ts`, 278 baris dari artikel Seller Centre; baris sepeda motor di halaman Shopee tertulis di bawah Perlengkapan Rumah, di sini kategori Sepeda Motor). `simulatePrice` / `simulateAdGroup` terima `xtraRate` + `xtraCap`. Kategori disimpan per produk lewat tombol Simpan. SQL 20261201. |
 | (1 Des) | Akun → Pengaturan hitungan: **selisih tarif Gratis Ongkir XTRA** dari tabel Shopee (poin persen), dipakai `xtraRateOf` di Simulasi & `productFeeComponents` di Iklan. Keterangan ukuran khusus (≥ 5 kg / sisi ≥ 60 cm / ≥ 20.000 cm³) dan "harga setelah diskon & voucher yang kamu tanggung" di kolom Harga jual. SQL 20261201010000. |
 | (1 Des) | Kategori XTRA **belum dipilih** kini dihitung seperti kelompok E (9% / 11%, dengan batas, ikut selisih toko), bukan 4% lama (keputusan pemilik). Contoh angka di PANDUAN dihitung ulang. Tanpa SQL. |
+| (1 Des) | **Kategori produk Shopee** satu untuk admin & XTRA: `src/lib/shopeeCategories.ts` (menggantikan `xtraCategories.ts`) menggabungkan tabel admin Non-Star/Star/Star+ (artikel 15965) dan XTRA (24877) per jenis produk; kotak cari `CategoryCombobox` (jenis produk ikut dicari, mis. "sabun"), Biaya admin jadi dropdown (Ikut kategori / kategori buatan toko / Isi sendiri), keterangan XTRA & ukuran khusus jadi ikon ⓘ (`InfoTip`, hover + ketuk). Kategori biaya admin buatan toko kini opsional (tarif khusus, mis. insentif UMK). Tanpa SQL baru (kolom `xtra_category` dari 20261201). |
 | (17 Nov) | Data sample Cek cepat evaluasi 11.11: `npm run sample:1111` (`scripts/make-sample-1111.mjs`) → `sample-store/cek-cepat-1111/` (export pesanan 1–14 Nov + data iklan 2 periode 7 hari). Katalog/SKU/HPP sama dengan `npm run sample`; skenario: harga promo menaikkan ROAS balik modal (Sunscreen turun ke Lanjut, pantau; Micellar Stop), batal tinggi (Paket Hemat Stop), iklan tanpa penjualan (Hair Serum Stop), produk baru tanpa HPP (Glow Kit, Isi HPP). Tanpa SQL, tanpa perubahan aplikasi. |
 | (18 Nov) | Data sample "laris belum tentu untung": `npm run sample:2produk` (`scripts/make-sample-2produk.mjs`) → `sample-store/2-produk/` (export pesanan + penghasilan "Sudah Dilepas" .xlsx Oktober 2026, 2 produk, 1 barang per pesanan; potongan per unit A Rp8.000, B Rp12.000 dari uang masuk asli). Tanpa SQL, tanpa perubahan aplikasi. |
 

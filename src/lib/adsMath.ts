@@ -553,7 +553,7 @@ export function fullMonthOf(periodStart: string, periodEnd: string): string | nu
 
 /**
  * Tarif XTRA lama (4%, sebelum tarif per kategori 1 Des 2026). Hanya dipakai kalau `xtraRate` tidak
- * diberikan; halaman aplikasi selalu memberi `xtraRate` dari src/lib/xtraCategories.ts.
+ * diberikan; halaman aplikasi selalu memberi `xtraRate` dari src/lib/shopeeCategories.ts.
  */
 export const XTRA_FEE_RATE = 0.04
 

@@ -65,7 +65,7 @@ membacanya.
 | Status **Angka final** vs **Belum lengkap** (apa yang kurang disebut jelas) | PANDUAN bagian 7 |
 | Simulasi harga sebelum jualan: harga minimum, target ROAS yang diisi di Shopee | PANDUAN bagian 9 |
 | Data pembeli (nama, alamat, HP, resi) tidak pernah dibaca atau disimpan | README bagian 6 |
-| **Persen admin diisi per toko dan per kategori** (tidak ada tabel tarif bawaan yang bisa basi) | PANDUAN, "Kategori biaya admin" |
+| **Biaya admin & Gratis Ongkir XTRA per kategori produk Shopee**: cari kategori atau jenis produk (mis. "sabun"), persennya terisi dari tabel Shopee; tarif khusus toko (mis. insentif UMK) bisa diatur sendiri | PANDUAN, "Kategori produk: biaya admin & XTRA" |
 | Target untung (bawaan 5% setelah iklan, 20% sebelum iklan) dan nasib barang retur **bisa diatur per toko** | PANDUAN, Akun → Pengaturan hitungan |
 | Pengingat bulanan kalau rekap bulan lalu belum lengkap | PANDUAN bagian 2 |
 
@@ -237,7 +237,7 @@ Jawaban pendek, pakai kata-kata di PANDUAN. Pertanyaan yang pasti muncul:
 6. `Bisa untuk Tokopedia / TikTok Shop?` → Saat ini hanya Shopee.
 7. `Setelah uji coba atau langganan habis?` → Tidak ada tagihan otomatis; kamu cukup tidak memperpanjang. `[ISI berapa lama data disimpan]`. Setelah langganan habis, data tetap tersimpan dan hanya bisa dilihat (mode baca saja); perpanjang lewat admin. **[Pasti]**
 8. `Salah upload ke toko lain?` → cukup satu kalimat, kontak admin untuk dihapus.
-9. `Persen admin tokonya berapa?` → Berbeda tiap kategori dan bisa berubah; kamu isi sekali dari Seller Centre, tidak ada tarif bawaan yang bisa salah.
+9. `Persen admin tokonya berapa?` → Berbeda tiap kategori produk. Di aplikasi kamu cukup pilih kategori (atau ketik jenis produknya, mis. "sabun"); biaya admin dan XTRA terisi dari tabel Shopee. Tarif tokomu beda (mis. insentif UMK, Shopee Mall)? Bisa diisi sendiri.
 10. `Barang retur dihitung rugi?` → Bawaannya barang retur kembali ke stok; bisa diatur kalau returmu biasanya rusak.
 11. `Kenapa langganan, bukan sekali bayar?` → Data tokomu disimpan di server dan dicadangkan tiap hari, dan kalau Shopee mengganti format file, aplikasi diperbarui oleh pengelola. Biaya itu berjalan tiap bulan. **[Pasti]** (README bagian 7 dan 8, OPERASI)
 
@@ -274,10 +274,10 @@ tetap: Gratis Ongkir XTRA 9% (maks Rp60.000 per barang), biaya proses Rp1.250, p
 5% setelah iklan. XTRA 9% = tarif Shopee mulai 1 Des 2026 untuk Perawatan & Kecantikan, sama dengan bawaan
 aplikasi kalau kategori XTRA belum dipilih (tarif lama 4% sudah tidak berlaku). Tulis juga sebagai **contoh**:
 `Contoh: XTRA 9%, di aplikasi kamu pilih kategori produknya`.
-**Penting:** persen admin Shopee berbeda tiap kategori dan bisa berubah, dan aplikasi sengaja tidak
-punya tabel tarif; tiap toko mengisi sendiri dari Seller Centre. Jadi di simulator tulis 8,25% sebagai
-**contoh** (`Contoh: admin 8,25%, di aplikasi kamu isi sesuai kategori tokomu`), jangan sebagai tarif
-Shopee. Target 5% juga bawaan yang bisa diubah per toko.
+**Penting:** persen admin Shopee berbeda tiap kategori (8,25% = Perawatan & Kecantikan untuk penjual
+Non-Star/Star). Aplikasi punya tabel per kategori, tapi simulator landing page tidak. Jadi tulis 8,25% sebagai
+**contoh** (`Contoh: admin 8,25%, di aplikasi kamu pilih kategori produknya`), jangan sebagai tarif semua
+produk. Target 5% juga bawaan yang bisa diubah per toko.
 
 **Rumus (jangan diubah tanpa mengubah aplikasi):**
 

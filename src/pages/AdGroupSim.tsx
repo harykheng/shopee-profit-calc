@@ -8,7 +8,7 @@ import { profitAtRoas, simulateAdGroup, type Targets } from '../lib/adsMath'
 import { fetchItemsCreatedBetween, fetchLastSalePrice, fetchLatestOrderDate } from '../lib/api'
 import { formatMonth, formatNumber, formatPercent, formatRupiah, monthEnd, wibDay } from '../lib/format'
 import { effectiveAdminPct } from '../lib/feeCategories'
-import { findXtraCategory } from '../lib/xtraCategories'
+import { findShopeeCategory } from '../lib/shopeeCategories'
 import type { FeeCategory, Product } from '../lib/types'
 import {
   DEFAULTS,
@@ -16,6 +16,7 @@ import {
   Field,
   Result,
   TOO_THIN,
+  CategoryCombobox,
   XtraPicker,
   decimal,
   formatRoas,
@@ -137,7 +138,7 @@ export function AdGroupSim({
       if (known.length > 0) hpp = known.reduce((s, h) => s + h, 0) / known.length
     }
     const withFees = variants.find((v) => effectiveAdminPct(v, categories) !== null)
-    const withXtraCat = variants.find((v) => findXtraCategory(v.xtra_category) !== null)
+    const withXtraCat = variants.find((v) => findShopeeCategory(v.xtra_category) !== null)
     const key = `p${nextKey++}`
     setRows((r) => [
       ...r,
@@ -426,6 +427,23 @@ function GroupRowCard({
       </div>
       <p className="mt-1 text-sm text-ink-2">{row.note}</p>
 
+      <div className="mt-3 max-w-xl text-sm font-semibold text-ink-2">
+        Kategori produk
+        <div className="mt-1 text-base font-normal text-ink">
+          <CategoryCombobox
+            value={row.xtra.category}
+            onChange={(key) => {
+              const cat = findShopeeCategory(key)
+              // Biaya admin ikut kategori yang dipilih; tetap bisa diubah di kolomnya.
+              onChange({ xtra: { ...row.xtra, category: key }, ...(cat ? { adminPct: cat.adminPct } : {}) })
+            }}
+            ariaLabel={`Kategori produk Shopee ${row.name || 'produk baru'}`}
+            discount={xtraDiscount}
+            large={row.xtra.large}
+          />
+        </div>
+      </div>
+
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <label className="block text-sm font-semibold text-ink-2">
           Harga jual
@@ -458,7 +476,6 @@ function GroupRowCard({
           onChange={(xtra) => onChange({ xtra })}
           name={row.name || 'produk baru'}
           discount={xtraDiscount}
-          compact
         />
       </div>
 
