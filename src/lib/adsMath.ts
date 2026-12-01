@@ -551,7 +551,10 @@ export function fullMonthOf(periodStart: string, periodEnd: string): string | nu
 
 // --- Simulasi harga (sebelum jualan / ganti harga) ---------------------------------
 
-/** Potongan Gratis Ongkir XTRA kalau ikut program (persen dari harga jual). */
+/**
+ * Tarif XTRA lama (4%, sebelum tarif per kategori 1 Des 2026). Hanya dipakai kalau `xtraRate` tidak
+ * diberikan; halaman aplikasi selalu memberi `xtraRate` dari src/lib/xtraCategories.ts.
+ */
 export const XTRA_FEE_RATE = 0.04
 
 export interface PriceSimInput {

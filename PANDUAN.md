@@ -560,7 +560,7 @@ hilang.
 | **HPP per unit jual** | Modal per 1 unit yang dijual di Shopee. Paket/bundling: HPP per paket. | – |
 | **Harga jual** | Harga jual per unit/paket **setelah diskon dan voucher yang kamu tanggung** (Shopee menghitung biaya admin dan XTRA dari harga ini). **Kosongkan** untuk melihat saran harga dari modal (lihat di bawah). | – |
 | **Biaya admin** | Persen biaya admin kategori produk itu (boleh pakai koma, mis. 8,25) | 8,25% |
-| **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini. Lalu **pilih kategori produk** di daftar bawahnya (lihat [Biaya Gratis Ongkir XTRA per kategori](#biaya-gratis-ongkir-xtra-per-kategori)). Belum dipilih = perkiraan lama 4%. | dicentang, kategori belum dipilih |
+| **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini. Lalu **pilih kategori produk** di daftar bawahnya (lihat [Biaya Gratis Ongkir XTRA per kategori](#biaya-gratis-ongkir-xtra-per-kategori)). Belum dipilih = dihitung seperti Perawatan & Kecantikan (9%, maks Rp60.000). | dicentang, kategori belum dipilih (9%) |
 | **Biaya tambahan** | Tombol **+ Tambah biaya lain** untuk biaya di luar daftar ini (mis. komisi affiliate, cashback, biaya layanan). Tiap baris diberi nama dan dipilih **%** (dari harga jual) atau **Rp** (per order). Diingat di browser ini untuk semua produk di toko itu; tidak ikut tombol *Simpan untuk produk ini*. Hanya di simulasi satu produk. | kosong |
 | **Biaya proses pesanan** | Biaya tetap per order dari Shopee | Rp1.250 |
 | **Packaging per order** | Bubble wrap, lakban, kardus, dll. per order | Rp0 |
@@ -570,7 +570,7 @@ hilang.
 ### Belum tahu mau jual berapa? (saran harga dari modal)
 
 Untuk produk baru: isi **HPP** saja dan biarkan **Harga jual** kosong. Halaman langsung menjawab,
-mis. **"Modal Rp5.000: jual minimal Rp10.000, isi target ROAS 4,94."**, dan menampilkan kartu
+mis. **"Modal Rp5.000: jual minimal Rp11.000, isi target ROAS 4,78."**, dan menampilkan kartu
 **Pilih harga jual**:
 
 | Harga | Arti |
@@ -584,8 +584,8 @@ Di setiap harga tertulis untung per order, **target ROAS yang diisi di Shopee**,
 kalau iklan mendapat ROAS realistis. Tekan **Pakai** untuk memakai harga itu; rinciannya langsung
 muncul seperti biasa. Semua harga dibulatkan ke atas ke Rp1.000.
 
-Contoh modal Rp5.000 (admin 8,25%, ikut XTRA, proses Rp1.250, ROAS realistis 5,5): Rp9.000 butuh
-ROAS 7,52 (terlalu tinggi), **Rp10.000 cukup ROAS 4,94**, Rp12.000 cukup ROAS 3,27. Untuk barang
+Contoh modal Rp5.000 (admin 8,25%, ikut XTRA 9%, proses Rp1.250, ROAS realistis 5,5): Rp10.000 butuh
+ROAS 6,56 (terlalu tinggi), **Rp11.000 cukup ROAS 4,78**, Rp13.000 cukup ROAS 3,37. Untuk barang
 murah, biaya proses Rp1.250 per order terasa berat, jadi harganya biasanya perlu ±2× modal.
 
 ### Memakai produk yang sudah di-upload
@@ -625,7 +625,7 @@ Tekan **Ganti / isi manual** untuk memilih produk lain atau mengisi semuanya sen
 ### Biaya Gratis Ongkir XTRA per kategori
 
 Sejak **1 Desember 2026** (penjual Non-Shopee Mall; Shopee Mall mulai **1 Januari 2027**) biaya
-Gratis Ongkir XTRA **berbeda per kategori produk**, bukan lagi 4% untuk semua:
+Gratis Ongkir XTRA **berbeda per kategori produk**, bukan lagi 4% untuk semua (aplikasi dulu memakai 4%):
 
 - **Produk ukuran biasa**: 1,5% sampai 11% dari harga jual, **maks Rp60.000 per barang**.
 - **Produk ukuran khusus**: 3,5% sampai 13%, **maks Rp80.000 per barang**.
@@ -654,7 +654,11 @@ tabel Shopee (contoh: Perawatan Tubuh di tabel 9%, di pesanan 7,5%). Cek satu pe
 produknya (Rp5.400 ÷ Rp72.000 = 7,5%). Selisihnya dengan tabel (9 − 7,5 = **1,5**) diisi di **Akun →
 Pengaturan hitungan → Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee**. Semua kategori
 di Simulasi dan halaman Iklan langsung ikut turun, dan di bawah pilihan kategori tertulis
-"Tabel Shopee 9% − 1,5 poin". Perkiraan 4% untuk produk yang kategorinya belum dipilih tidak ikut dikurangi.
+"Tabel Shopee 9% − 1,5 poin". Produk yang kategorinya belum dipilih (perkiraan 9%) juga ikut dikurangi.
+
+**Kategori belum dipilih** dihitung seperti **Perawatan & Kecantikan** (tabel 9%, ukuran khusus 11%, maks
+Rp60.000/Rp80.000), kira-kira tengah tabel Shopee. Kalau produkmu di kategori lain, pilih kategorinya supaya
+tepat: misalnya Handphone hanya 1,5% dan Kamera 5%, sedangkan Aksesoris Rambut 11%.
 
 ### Rincian per order (nota)
 
@@ -695,10 +699,10 @@ Muncul kotak dengan stiker **IKLAN UNTUNG** (hijau) atau **IKLAN RUGI** (merah) 
 - **Biaya iklan per order** = harga jual ÷ ROAS aktual
 - **Untung setelah iklan** = untung per order − biaya iklan per order
 
-Contoh: HPP Rp46.668, harga Rp65.000, admin 8,25%, ikut XTRA, ROAS aktual 6,94:
-- untung per order ±Rp9.120;
+Contoh: HPP Rp46.668, harga Rp65.000, admin 8,25%, ikut XTRA 9%, ROAS aktual 6,94:
+- untung per order ±Rp5.870;
 - biaya iklan per order ±Rp9.366;
-- jadi **iklan rugi ±Rp246 per order**. Balik modal butuh ROAS 7,13, sedangkan ROAS aktual baru 6,94.
+- jadi **iklan rugi ±Rp3.496 per order**. Balik modal butuh ROAS 11,07, sedangkan ROAS aktual baru 6,94.
 
 ### Grup iklan (beberapa produk, satu target ROAS)
 

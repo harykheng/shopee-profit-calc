@@ -6,6 +6,7 @@ import { inputClass } from '../components/ui'
 import { extraFeeLabel, type ExtraFee } from '../lib/extraFees'
 import { formatRupiah } from '../lib/format'
 import {
+  DEFAULT_XTRA_PCT,
   XTRA_RATES_LABEL,
   findXtraCategory,
   xtraCategoryGroups,
@@ -344,8 +345,8 @@ export function XtraPicker({
 }) {
   const cat = findXtraCategory(value.category)
   const rate = xtraRateOf(cat, value.large, discount)
-  const pctOf = (c: NonNullable<typeof cat>, large: boolean) => decimal(xtraRateOf(c, large, discount).rate * 100)
-  const tablePct = cat ? (value.large ? cat.pctLarge : cat.pct) : null
+  const pctOf = (c: typeof cat, large: boolean) => decimal(xtraRateOf(c, large, discount).rate * 100)
+  const tablePct = xtraRateOf(cat, value.large).rate * 100
   const suffix = name ? ` ${name}` : ''
   return (
     <div className="space-y-2">
@@ -367,7 +368,7 @@ export function XtraPicker({
             aria-label={`Kategori produk untuk Gratis Ongkir XTRA${suffix}`}
             className={inputClass}
           >
-            <option value="">Pilih kategori produk… (sementara 4%)</option>
+            <option value="">Belum dipilih (perkiraan {pctOf(null, value.large)}%)</option>
             {XTRA_GROUPS.map((g) => (
               <optgroup key={g.group} label={g.group}>
                 {g.items.map((c) => (
@@ -378,20 +379,18 @@ export function XtraPicker({
               </optgroup>
             ))}
           </select>
-          {cat && (
-            <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
-                checked={value.large}
-                onChange={(e) => onChange({ ...value, large: e.target.checked })}
-                className="h-5 w-5"
-              />
-              <span>
-                Produk ukuran khusus <span className="num text-ink-3">({pctOf(cat, true)}%)</span>
-              </span>
-            </label>
-          )}
-          {cat && !compact && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              checked={value.large}
+              onChange={(e) => onChange({ ...value, large: e.target.checked })}
+              className="h-5 w-5"
+            />
+            <span>
+              Produk ukuran khusus <span className="num text-ink-3">({pctOf(cat, true)}%)</span>
+            </span>
+          </label>
+          {!compact && (
             <p className="text-sm text-ink-3">
               Ukuran khusus: berat 5 kg atau lebih, atau panjang/lebar/tinggi 60 cm atau lebih, atau volume 20.000 cm³
               atau lebih.
@@ -399,19 +398,19 @@ export function XtraPicker({
           )}
           {!compact && (
             <p className="text-sm text-ink-3">
-              {cat ? (
+              {!cat && (
                 <>
-                  {discount > 0 && tablePct !== null && (
-                    <>
-                      Tabel Shopee {decimal(tablePct)}% − {decimal(discount * 100)} poin selisih tarif tokomu (Akun →
-                      Pengaturan hitungan).{' '}
-                    </>
-                  )}
-                  Maks {formatRupiah(rate.cap ?? 0)} per barang. Sesuai {XTRA_RATES_LABEL}.
+                  Belum dipilih: dihitung seperti kategori Perawatan & Kecantikan (tabel {decimal(DEFAULT_XTRA_PCT)}%). Tarif
+                  XTRA berbeda per kategori (1,5%–13%), pilih kategori supaya tepat.{' '}
                 </>
-              ) : (
-                <>Biaya XTRA sekarang berbeda per kategori produk (1,5%–13%). Pilih kategori supaya hitungannya tepat.</>
               )}
+              {discount > 0 && (
+                <>
+                  Tabel Shopee {decimal(tablePct)}% − {decimal(discount * 100)} poin selisih tarif tokomu (Akun →
+                  Pengaturan hitungan).{' '}
+                </>
+              )}
+              Maks {formatRupiah(rate.cap ?? 0)} per barang. Sesuai {XTRA_RATES_LABEL}.
             </p>
           )}
         </>

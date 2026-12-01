@@ -130,7 +130,7 @@ Migration (jalankan berurutan; file baru ditandai):
 | `20261005000000_all_order_statuses.sql` | Semua status pesanan (selesai/proses/batal) + "Pesanan masuk" |
 | `20261006000000_ads.sql` | Laporan & baris data iklan |
 | `20261007000000_product_fee_settings.sql` | `admin_pct` & `xtra` per produk |
-| **`20261201010000_store_xtra_discount.sql`** | `store_settings.xtra_discount_pct` (0–10 poin persen): tarif XTRA toko lebih rendah dari tabel Shopee, berlaku untuk semua kategori XTRA (bukan untuk perkiraan 4%). Boleh sebelum/sesudah deploy: tanpa SQL ini selisih = 0, dan menyimpan selisih ≠ 0 ditolak dengan petunjuk SQL |
+| **`20261201010000_store_xtra_discount.sql`** | `store_settings.xtra_discount_pct` (0–10 poin persen): tarif XTRA toko lebih rendah dari tabel Shopee, berlaku untuk semua kategori XTRA, termasuk bawaan 9% kalau kategori belum dipilih. Boleh sebelum/sesudah deploy: tanpa SQL ini selisih = 0, dan menyimpan selisih ≠ 0 ditolak dengan petunjuk SQL |
 | **`20261201000000_product_xtra_category.sql`** | `products.xtra_category` (kunci dari `src/lib/xtraCategories.ts`) & `products.xtra_large` (ukuran khusus). Kolom di tabel yang sudah ada: RLS, ekspor & hapus ikut. Boleh sebelum/sesudah deploy: tanpa SQL ini dropdown tetap menghitung, kategorinya saja tidak disimpan |
 | `20261012000000_multi_tenant.sql` | `store_members`, `active_until`, RLS per toko |
 | `20261013000000_read_only_when_expired.sql` | Baca saja kalau langganan habis |
@@ -184,8 +184,8 @@ selisih < Rp1 karena pembulatan. **ID Produk** di Excel penghasilan = **Kode Pro
 
 Konstanta (`src/lib/adsMath.ts`, sebagian bisa diubah per toko lewat `store_settings`):
 `ADS_TARGET_PROFIT = 5%`, `PRICE_TARGET_MARGIN = 20%`, `DEFAULT_FEE_RATE = 15%`,
-`MIN_SALES_FOR_VERDICT = 3`, `HERO_FACTOR = 1,2`, `MAX_TARGET_ROAS = 50`, `XTRA_FEE_RATE = 4%` (hanya kalau
-kategori XTRA belum dipilih),
+`MIN_SALES_FOR_VERDICT = 3`, `HERO_FACTOR = 1,2`, `MAX_TARGET_ROAS = 50`, `XTRA_FEE_RATE = 4%` (tarif lama, hanya
+cadangan `simulatePrice` kalau `xtraRate` tidak diberikan; halaman selalu memberi `xtraRate`),
 `MIN_LINES_FOR_ACTUAL_FEE = 3`. Rekap: `THIN_MARGIN = 10%` (`recapMath.ts`), `MAX_SHIFT_DAYS = 2`.
 
 **Status bulan** "Angka final" kalau: laporan penghasilan ada, semua uang cair ketemu pesanannya
@@ -229,7 +229,8 @@ Sengaja hanya cek untung: tanpa data dilihat/klik (export Performa Produk belum 
 order (bawaan Rp1.250) + packaging. XTRA = min(% kategori × harga, batas per barang): tabel
 `src/lib/xtraCategories.ts` (tarif Shopee mulai 1 Des 2026 Non-Mall / 1 Jan 2027 Mall; ukuran biasa
 1,5–11% maks Rp60.000, ukuran khusus 3,5–13% maks Rp80.000; sumber seller.shopee.co.id/edu/article/24877).
-Kategori belum dipilih → 4% tanpa batas. Persen kategori dikurangi `store_settings.xtra_discount_pct`
+Kategori belum dipilih → seperti kelompok E (`DEFAULT_XTRA_PCT` 9% / 11%, dengan batas; keputusan pemilik
+1 Des 2026, 4% lama terlalu rendah). Persen kategori (termasuk bawaan) dikurangi `store_settings.xtra_discount_pct`
 (selisih tarif toko; contoh Harel Beauty: Perawatan Tubuh tabel 9%, pesanan asli 7,5% → 1,5; tarif lama
 juga 1,5 di bawah tabel: kelompok D 5,5% vs asli 4%). Saran harga: kalau XTRA kena batas, batasnya dihitung sebagai biaya
 tetap. Halaman Iklan (`productFeeComponents`) memakai % kategori XTRA produk (tanpa batas). Saran harga dari modal (`priceLadder`), Grup iklan
@@ -315,6 +316,7 @@ npm run build
 | (27 Nov) | Rekap: tombol **Download rekap (.md)** (`src/lib/recapExport.ts`): untung, status bulan + hal yang belum lengkap, diagnosa, hitungan dari omzet, per bulan, per produk (urut paling untung), cara membaca, contoh pertanyaan untuk Claude. Angka Bab 1–2 kini dihitung satu fungsi `recapSummary` (halaman & file sama; rumus tidak berubah). Tanpa data pembeli, tanpa bab iklan. Dibuat di browser. Tanpa SQL. |
 | (1 Des) | Simulasi Harga: biaya Gratis Ongkir XTRA **per kategori produk Shopee** (dropdown `XtraPicker` di Satu produk & tiap baris Grup iklan, + ukuran khusus) menggantikan 4% tetap. Tabel tarif di kode (`src/lib/xtraCategories.ts`, 278 baris dari artikel Seller Centre; baris sepeda motor di halaman Shopee tertulis di bawah Perlengkapan Rumah, di sini kategori Sepeda Motor). `simulatePrice` / `simulateAdGroup` terima `xtraRate` + `xtraCap`. Kategori disimpan per produk lewat tombol Simpan. SQL 20261201. |
 | (1 Des) | Akun → Pengaturan hitungan: **selisih tarif Gratis Ongkir XTRA** dari tabel Shopee (poin persen), dipakai `xtraRateOf` di Simulasi & `productFeeComponents` di Iklan. Keterangan ukuran khusus (≥ 5 kg / sisi ≥ 60 cm / ≥ 20.000 cm³) dan "harga setelah diskon & voucher yang kamu tanggung" di kolom Harga jual. SQL 20261201010000. |
+| (1 Des) | Kategori XTRA **belum dipilih** kini dihitung seperti kelompok E (9% / 11%, dengan batas, ikut selisih toko), bukan 4% lama (keputusan pemilik). Contoh angka di PANDUAN dihitung ulang. Tanpa SQL. |
 | (17 Nov) | Data sample Cek cepat evaluasi 11.11: `npm run sample:1111` (`scripts/make-sample-1111.mjs`) → `sample-store/cek-cepat-1111/` (export pesanan 1–14 Nov + data iklan 2 periode 7 hari). Katalog/SKU/HPP sama dengan `npm run sample`; skenario: harga promo menaikkan ROAS balik modal (Sunscreen turun ke Lanjut, pantau; Micellar Stop), batal tinggi (Paket Hemat Stop), iklan tanpa penjualan (Hair Serum Stop), produk baru tanpa HPP (Glow Kit, Isi HPP). Tanpa SQL, tanpa perubahan aplikasi. |
 | (18 Nov) | Data sample "laris belum tentu untung": `npm run sample:2produk` (`scripts/make-sample-2produk.mjs`) → `sample-store/2-produk/` (export pesanan + penghasilan "Sudah Dilepas" .xlsx Oktober 2026, 2 produk, 1 barang per pesanan; potongan per unit A Rp8.000, B Rp12.000 dari uang masuk asli). Tanpa SQL, tanpa perubahan aplikasi. |
 

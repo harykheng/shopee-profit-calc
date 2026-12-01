@@ -62,9 +62,13 @@ describe('tabel kategori XTRA', () => {
 describe('biaya XTRA', () => {
   const wajah = findXtraCategory('perawatan-kecantikan-perawatan-wajah')
 
-  it('tanpa kategori: perkiraan lama 4% tanpa batas', () => {
-    expect(xtraRateOf(null, false)).toEqual({ rate: XTRA_FEE_RATE, cap: null })
-    expect(xtraFeeFor(2_000_000, xtraRateOf(null, false))).toBeCloseTo(80_000)
+  it('kategori belum dipilih: seperti kelompok E (9% / 11%), dengan batasnya', () => {
+    expect(xtraRateOf(null, false)).toEqual({ rate: 0.09, cap: XTRA_CAP })
+    expect(xtraRateOf(null, true)).toEqual({ rate: 0.11, cap: XTRA_CAP_LARGE })
+    expect(xtraFeeFor(100_000, xtraRateOf(null, false))).toBeCloseTo(9_000)
+    expect(xtraFeeFor(2_000_000, xtraRateOf(null, false))).toBe(60_000)
+    // 4% lama hanya sisa cadangan simulatePrice kalau xtraRate tidak diberikan.
+    expect(XTRA_FEE_RATE).toBe(0.04)
   })
 
   it('selisih tarif toko: Perawatan Tubuh 9% − 1,5 poin = 7,5% (pesanan asli Rp5.400 dari Rp72.000)', () => {
@@ -77,7 +81,8 @@ describe('biaya XTRA', () => {
     expect(xtraRateOf(tubuh, true, 0.015)).toEqual({ rate: 0.095, cap: XTRA_CAP_LARGE })
     // Tidak pernah di bawah 0; perkiraan lama 4% (tanpa kategori) tidak ikut dikurangi.
     expect(xtraRateOf(findXtraCategory('audio-amplifier-mixer'), false, 0.5).rate).toBe(0)
-    expect(xtraRateOf(null, false, 0.015).rate).toBe(XTRA_FEE_RATE)
+    // Belum dipilih (kelompok E 9%) juga ikut dikurangi: 7,5%.
+    expect(xtraRateOf(null, false, 0.015)).toEqual({ rate: 0.075, cap: XTRA_CAP })
   })
 
   it('ukuran biasa maks Rp60.000, ukuran khusus maks Rp80.000 per barang', () => {

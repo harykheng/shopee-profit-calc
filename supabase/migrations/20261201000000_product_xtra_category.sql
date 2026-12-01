@@ -8,7 +8,7 @@
 -- di sini hanya disimpan kategori yang dipilih untuk tiap produk.
 --
 --   * products.xtra_category : kunci kategori dari src/lib/xtraCategories.ts
---                              (null = belum dipilih, aplikasi memakai perkiraan 4%).
+--                              (null = belum dipilih, aplikasi memakai perkiraan 9%).
 --   * products.xtra_large    : produk ukuran khusus (null/false = ukuran biasa).
 --   * Satu produk = semua variasi dengan nama produk yang sama (sama seperti admin_pct).
 --

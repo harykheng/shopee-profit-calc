@@ -7,12 +7,18 @@
 //
 // Biaya = harga jual (setelah diskon yang ditanggung penjual) × persen kategori,
 // maksimal Rp60.000 per barang (ukuran biasa) / Rp80.000 per barang (ukuran khusus).
-import { XTRA_FEE_RATE } from './adsMath'
-
 export const XTRA_RATES_LABEL = 'tarif Shopee mulai 1 Des 2026 (Shopee Mall: mulai 1 Jan 2027)'
 /** Batas biaya XTRA per barang (Rp). */
 export const XTRA_CAP = 60_000
 export const XTRA_CAP_LARGE = 80_000
+
+/**
+ * Kategori belum dipilih: dihitung seperti kelompok E (9% / 11%), tarif semua sub kategori
+ * Perawatan & Kecantikan dan kira-kira tengah tabel. Lebih aman daripada 4% lama yang kini terlalu rendah.
+ */
+export const DEFAULT_XTRA_CODE = 'E'
+export const DEFAULT_XTRA_PCT = 9
+export const DEFAULT_XTRA_PCT_LARGE = 11
 
 export interface XtraCategory {
   /** Kunci tetap yang disimpan di products.xtra_category. */
@@ -343,19 +349,24 @@ export function xtraCategoryLabel(c: XtraCategory, maxDetail = 48): string {
   return `${c.sub}: ${d}`
 }
 
-/** Persen (pecahan) dan batas per barang. Tanpa kategori: perkiraan lama 4% tanpa batas. */
+/** Persen (pecahan) dan batas per barang. */
 export interface XtraRate {
   rate: number
   cap: number | null
 }
 
 /**
- * Tarif XTRA yang berlaku. `discount` = selisih tarif toko dari tabel Shopee (pecahan, Pengaturan hitungan),
- * hanya untuk kategori dari tabel; perkiraan lama 4% tidak ikut dikurangi.
+ * Tarif XTRA yang berlaku. `discount` = selisih tarif toko dari tabel Shopee (pecahan, Pengaturan hitungan).
+ * Kategori belum dipilih (null) = kelompok E (DEFAULT_XTRA_PCT), ikut dikurangi selisih toko.
  */
 export function xtraRateOf(category: XtraCategory | null, large: boolean, discount = 0): XtraRate {
-  if (!category) return { rate: XTRA_FEE_RATE, cap: null }
-  const pct = large ? category.pctLarge : category.pct
+  const pct = category
+    ? large
+      ? category.pctLarge
+      : category.pct
+    : large
+      ? DEFAULT_XTRA_PCT_LARGE
+      : DEFAULT_XTRA_PCT
   // Dibulatkan supaya 9 − 1,5 tidak jadi 0.07500000000000001.
   const rate = Math.max(0, Math.round((pct / 100 - discount) * 1e6) / 1e6)
   return { rate, cap: large ? XTRA_CAP_LARGE : XTRA_CAP }

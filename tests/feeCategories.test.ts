@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeAds, referenceFeeComponent, XTRA_FEE_RATE, type AdOrderLine } from '../src/lib/adsMath'
+import { analyzeAds, referenceFeeComponent, type AdOrderLine } from '../src/lib/adsMath'
+import { DEFAULT_XTRA_PCT } from '../src/lib/xtraCategories'
+
+// Kategori XTRA belum dipilih = kelompok E (9%).
+const XTRA_DEFAULT = DEFAULT_XTRA_PCT / 100
 import { effectiveAdminPct, productFeeComponents } from '../src/lib/feeCategories'
 import type { AdRow } from '../src/lib/parsers/ads'
 import type { FeeCategory, Product } from '../src/lib/types'
@@ -49,7 +53,7 @@ describe('productFeeComponents', () => {
       ],
       cats,
     )
-    expect(m.get('serum')).toBeCloseTo(0.1 + XTRA_FEE_RATE)
+    expect(m.get('serum')).toBeCloseTo(0.1 + XTRA_DEFAULT)
     expect(m.get('bando')).toBeCloseTo(0.04)
     expect(m.has('baru')).toBe(false)
   })
@@ -65,8 +69,8 @@ describe('productFeeComponents', () => {
     )
     expect(m.get('serum')).toBeCloseTo(0.1 + 0.09)
     expect(m.get('kasur')).toBeCloseTo(0.05 + 0.115)
-    // Kunci yang tidak dikenal (tabel diganti) → perkiraan lama.
-    expect(m.get('lama')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
+    // Kunci yang tidak dikenal (tabel diganti) → seperti belum dipilih.
+    expect(m.get('lama')).toBeCloseTo(0.05 + XTRA_DEFAULT)
   })
 
   it('selisih tarif XTRA toko ikut mengurangi persen kategori', () => {
@@ -78,7 +82,7 @@ describe('productFeeComponents', () => {
     expect(m.get('sabun')).toBeCloseTo(0.0825 + 0.075)
   })
   it('XTRA kosong dianggap ikut (sama dengan bawaan Simulasi)', () => {
-    expect(productFeeComponents([product('X', { admin_pct: 5 })], cats).get('x')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
+    expect(productFeeComponents([product('X', { admin_pct: 5 })], cats).get('x')).toBeCloseTo(0.05 + XTRA_DEFAULT)
   })
 })
 

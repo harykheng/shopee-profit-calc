@@ -10,8 +10,8 @@ export const DEFAULT_XTRA = true
 type ProductFees = Pick<Product, 'admin_pct' | 'fee_category_id' | 'xtra'>
 
 /**
- * Persen XTRA (pecahan) produk ini: sesuai kategori XTRA yang dipilih dikurangi selisih tarif toko,
- * atau perkiraan lama 4%. Batas per barang diabaikan.
+ * Persen XTRA (pecahan) produk ini: sesuai kategori XTRA yang dipilih (belum dipilih = kelompok E 9%),
+ * dikurangi selisih tarif toko. Batas per barang diabaikan.
  */
 export function productXtraRate(p: Pick<Product, 'xtra_category' | 'xtra_large'>, xtraDiscount = 0): number {
   return xtraRateOf(findXtraCategory(p.xtra_category), Boolean(p.xtra_large), xtraDiscount).rate
