@@ -297,10 +297,19 @@ Yang dicek:
 ### Download rekap (.md)
 
 Tombol **Download rekap (.md)** di samping pilihan bulan menyimpan rekap bulan (atau beberapa bulan) yang
-sedang dilihat sebagai satu file. Isinya sama dengan halaman Rekap: untung bersih, status bulan (final atau
-apa yang belum lengkap), "Kenapa untungnya segini?", hitungan dari omzet sampai untung, tabel per bulan
-(kalau beberapa bulan), dan tabel per produk (urut dari yang paling untung). **Tidak ada data pembeli**
-(nomor pesanan, nama, alamat). Bagian iklan per produk tidak ikut; untuk itu pakai Cek cepat di halaman Iklan.
+sedang dilihat sebagai satu file. Isinya sama dengan halaman Rekap:
+- untung bersih, status bulan (final atau apa yang belum lengkap), pesanan yang masih bisa diretur, dan
+  "Kenapa untungnya segini?";
+- hitungan dari omzet sampai untung, plus "kenapa N barang" kalau jumlah barangnya beda dengan yang dipesan;
+- **Iklan**: untung setelah iklan, iklan yang sebaiknya dimatikan (Takedown), tabel per produk yang diiklankan
+  (biaya, ROAS nyata, balik modal, target ROAS isi di Shopee, untung setelah iklan), dan produk terjual yang
+  layak diiklankan. Untuk beberapa bulan, iklan digabung seperti "Gabungkan beberapa bulan" di halaman Iklan,
+  dengan kolom per bulan. Hanya data iklan **1 bulan penuh** yang dipakai; kalau belum ada, file menyebutnya;
+- **Semua pesanan** yang masuk (selesai, masih diproses, batal) dan untung dari pesanan yang selesai;
+- tabel per bulan (kalau beberapa bulan) dan per produk (urut dari yang paling untung).
+
+**Tidak ada data pembeli** (nomor pesanan, nama, alamat). Data iklan dihitung saat tombol ditekan, jadi
+tombolnya menampilkan "Menyiapkan file…" sebentar.
 
 Kegunaannya:
 - **Arsip bulanan**: simpan di laptop/Drive supaya angka bulan lalu tetap ada walau datanya diubah.

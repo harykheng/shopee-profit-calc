@@ -1,5 +1,6 @@
 // Memuat data toko dan menghitung analisis iklan. Dipakai halaman Iklan, Cek cepat, dan bab Iklan di Rekap.
 import {
+  fetchAdReports,
   fetchAdRows,
   fetchFeeCategories,
   fetchIncomeDays,
@@ -13,6 +14,7 @@ import {
   actualFeeRates,
   analyzeAds,
   feeRateFromIncome,
+  fullMonthAdsPeriod,
   productKey,
   type AdReportRows,
   type AdsAnalysis,
@@ -52,6 +54,15 @@ export interface Loaded {
 /** Muat & hitung analisis iklan satu periode tersimpan (dipakai halaman Iklan dan bab Iklan di Rekap). */
 export function loadAdsAnalysis(storeId: number, period: Period): Promise<Loaded> {
   return buildAdsAnalysis(storeId, period.start, period.end, fetchAdRows(period.reports), period.months)
+}
+
+/** Hasil iklan bulan `from`..`to` untuk Rekap: data iklan 1 bulan penuh saja (sama dengan halaman Iklan). */
+export type MonthsAds = { kind: 'none' } | { kind: 'ok'; period: Period & { missingMonths: string[] }; loaded: Loaded }
+
+export async function loadMonthsAds(storeId: number, from: string, to: string): Promise<MonthsAds> {
+  const period = fullMonthAdsPeriod(await fetchAdReports(storeId), from, to)
+  if (!period) return { kind: 'none' }
+  return { kind: 'ok', period, loaded: await loadAdsAnalysis(storeId, period) }
 }
 
 /** Data toko yang dibutuhkan analisis iklan untuk satu rentang tanggal (dimuat sekali). */

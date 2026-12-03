@@ -3,6 +3,7 @@
 import type { AdRow } from './parsers/ads'
 import type { AdSource, StatusGroup } from './shopeeColumns'
 import { ADS_CSV } from './shopeeColumns'
+import { addMonths, monthEnd } from './format'
 
 /** Target untung bersih setelah iklan (5% dari harga jual). Bawaan; tiap toko boleh mengubahnya (store_settings). */
 export const ADS_TARGET_PROFIT = 0.05
@@ -30,6 +31,22 @@ export const MAX_TARGET_ROAS = 50
 export const NO_SALE_SPEND_LIMIT = 10_000
 
 export type AdVerdict = 'takedown' | 'kurang' | 'hero' | 'aman' | 'belum_cukup' | 'hpp_kosong'
+
+/** Label halaman Iklan (dan bagian Iklan di file rekap .md). Cek cepat memakai label sendiri (adsQuickExport). */
+export const AD_VERDICT_LABEL: Record<AdVerdict, string> = {
+  takedown: 'Takedown',
+  kurang: 'ROAS terlalu kecil',
+  hpp_kosong: 'HPP belum diisi',
+  hero: 'Hero',
+  aman: 'Aman',
+  belum_cukup: 'Data belum cukup',
+}
+
+/** Target ROAS dibulatkan ke atas 1 angka desimal (lebih aman untuk diisi di Shopee), mis. 11.53 → 11.6. */
+export const roundUpRoas = (v: number) => Math.ceil(v * 10 - 1e-9) / 10
+
+/** Urutan label di halaman Iklan: yang perlu tindakan dulu. */
+export const AD_VERDICT_ORDER: AdVerdict[] = ['takedown', 'kurang', 'hpp_kosong', 'hero', 'aman', 'belum_cukup']
 
 export interface AdReportRows {
   source: AdSource
@@ -547,6 +564,47 @@ export function fullMonthOf(periodStart: string, periodEnd: string): string | nu
   const [y, m] = periodStart.split('-').map(Number)
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
   return Number(periodEnd.slice(8, 10)) === last ? periodStart : null
+}
+
+/** Periode iklan gabungan dari data iklan 1 bulan penuh di bulan `from`..`to` (YYYY-MM-01). */
+export interface FullMonthAdsPeriod<R> {
+  key: string
+  start: string
+  end: string
+  reports: R[]
+  /** Diisi kalau lebih dari 1 bulan (analisis juga dihitung per bulan). */
+  months?: string[]
+  /** Bulan di rentang yang belum punya data iklan 1 bulan penuh. */
+  missingMonths: string[]
+}
+
+/**
+ * Data iklan 1 bulan penuh untuk bulan `from`..`to`, digabung seperti "Gabungkan beberapa bulan" di halaman Iklan
+ * (bulan tanpa data iklan tidak ikut, disebut di `missingMonths`). null = tidak ada sama sekali.
+ */
+export function fullMonthAdsPeriod<R extends { period_start: string; period_end: string }>(
+  reports: R[],
+  from: string,
+  to: string,
+): FullMonthAdsPeriod<R> | null {
+  const inRange = reports.filter((r) => {
+    const m = fullMonthOf(r.period_start, r.period_end)
+    return m !== null && m >= from && m <= to
+  })
+  if (inRange.length === 0) return null
+  const months = [...new Set(inRange.map((r) => r.period_start))].sort()
+  const missingMonths: string[] = []
+  for (let m = from; m <= to; m = addMonths(m, 1)) if (!months.includes(m)) missingMonths.push(m)
+  const start = months[0]
+  const end = monthEnd(months[months.length - 1])
+  return {
+    key: months.length > 1 ? `gabungan|${start}|${end}` : `${start}|${end}`,
+    start,
+    end,
+    reports: inRange,
+    months: months.length > 1 ? months : undefined,
+    missingMonths,
+  }
 }
 
 // --- Simulasi harga (sebelum jualan / ganti harga) ---------------------------------
