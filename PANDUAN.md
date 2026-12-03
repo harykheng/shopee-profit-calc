@@ -406,6 +406,25 @@ baru atau mengganti target ROAS.
 - Makin pendek periodenya, makin sering hasilnya **Belum cukup data**. Itu jawaban yang jujur: tunggu
   beberapa hari lagi.
 
+#### Batas modal untuk data iklan toko lain (hanya di Profit Shopee)
+
+Untuk membaca data iklan **toko lain** (mis. calon pelanggan) yang modalnya tidak kamu tahu. Di atas kotak
+Cek cepat pilih **Batas modal (toko lain)**, lalu pilih file **data iklan (.csv)** dari toko itu.
+
+- Per produk muncul **modal per barang paling tinggi** supaya iklan masih untung sesuai target (5%), dan
+  batas **balik modal** (untung Rp0). Label: **Ada batas**, **Tipis** (bisa balik modal tapi target untung
+  tidak mungkin), **Rugi** (potongan + iklan sudah lebih besar dari harga jual, rugi berapa pun modalnya),
+  **Belum terjual**.
+- **HPP, pesanan, dan potongan tokomu tidak dipakai.** Isi dua anggapan di atas sesuai toko yang dicek:
+  **Potongan Shopee** (admin kategori + XTRA + biaya proses) dan **Batal + retur** (bawaan 10%, karena ROAS
+  di Shopee ikut menghitung pesanan batal dan retur). Semua angka langsung berubah.
+- Kalau seller memberi tahu modalnya, isi di kolom **Modal per barang**: muncul untung/rugi per barang dan
+  total dari iklan itu. Isian ini tidak disimpan.
+- Tombol **Salin untuk chat** / **Salin semua untuk chat** menyalin kalimat siap kirim, lengkap dengan
+  anggapan potongan dan batal + retur yang dipakai.
+- Export pesanan **tidak diterima** di mode ini, supaya pesanan toko lain tidak tersimpan ke tokomu. Data
+  iklannya juga tidak disimpan.
+
 **Bertanya lebih dalam ke Claude.** Di bawah daftar produk ada tombol **Download untuk Claude (.md)**.
 File itu berisi ringkasan dan dua tabel per produk (hasil iklan: biaya, klik, ROAS, label; lalu untung & target ROAS: HPP, potongan, untung), cara
 membaca tiap angka, peringatan bahwa data beberapa hari belum lengkap, dan beberapa pertanyaan pembuka.
