@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeAds, referenceFeeComponent, XTRA_FEE_RATE, type AdOrderLine } from '../src/lib/adsMath'
+import { analyzeAds, referenceFeeComponent, type AdOrderLine } from '../src/lib/adsMath'
+import { DEFAULT_XTRA_PCT } from '../src/lib/shopeeCategories'
+
+// Kategori XTRA belum dipilih = kelompok E (9%).
+const XTRA_DEFAULT = DEFAULT_XTRA_PCT / 100
 import { effectiveAdminPct, productFeeComponents } from '../src/lib/feeCategories'
 import type { AdRow } from '../src/lib/parsers/ads'
 import type { FeeCategory, Product } from '../src/lib/types'
@@ -33,6 +37,13 @@ describe('effectiveAdminPct', () => {
     expect(effectiveAdminPct({ admin_pct: 6, fee_category_id: 99 }, cats)).toBe(6)
     expect(effectiveAdminPct({ admin_pct: null, fee_category_id: 99 }, cats)).toBeNull()
   })
+  it('kategori produk Shopee: dipakai kalau tidak ada kategori toko dan isian manual', () => {
+    const tubuh = 'perawatan-kecantikan-perawatan-tubuh'
+    expect(effectiveAdminPct({ admin_pct: null, xtra_category: tubuh }, cats)).toBe(8.25)
+    expect(effectiveAdminPct({ admin_pct: 6, xtra_category: tubuh }, cats)).toBe(6)
+    expect(effectiveAdminPct({ fee_category_id: 1, xtra_category: tubuh }, cats)).toBe(10)
+    expect(effectiveAdminPct({ xtra_category: 'tidak-ada' }, cats)).toBeNull()
+  })
   it('belum pernah diisi: null', () => {
     expect(effectiveAdminPct({}, cats)).toBeNull()
     expect(effectiveAdminPct({ admin_pct: null, fee_category_id: null }, cats)).toBeNull()
@@ -49,12 +60,36 @@ describe('productFeeComponents', () => {
       ],
       cats,
     )
-    expect(m.get('serum')).toBeCloseTo(0.1 + XTRA_FEE_RATE)
+    expect(m.get('serum')).toBeCloseTo(0.1 + XTRA_DEFAULT)
     expect(m.get('bando')).toBeCloseTo(0.04)
     expect(m.has('baru')).toBe(false)
   })
+
+  it('XTRA memakai tarif kategori XTRA yang dipilih (ukuran biasa / khusus)', () => {
+    const m = productFeeComponents(
+      [
+        product('Serum', { fee_category_id: 1, xtra: true, xtra_category: 'perawatan-kecantikan-perawatan-wajah' }),
+        product('Kasur', { admin_pct: 5, xtra: true, xtra_category: 'perlengkapan-rumah-kamar-tidur', xtra_large: true }),
+        product('Lama', { admin_pct: 5, xtra: true, xtra_category: 'kunci-yang-sudah-tidak-ada' }),
+      ],
+      cats,
+    )
+    expect(m.get('serum')).toBeCloseTo(0.1 + 0.09)
+    expect(m.get('kasur')).toBeCloseTo(0.05 + 0.115)
+    // Kunci yang tidak dikenal (tabel diganti) → seperti belum dipilih.
+    expect(m.get('lama')).toBeCloseTo(0.05 + XTRA_DEFAULT)
+  })
+
+  it('selisih tarif XTRA toko ikut mengurangi persen kategori', () => {
+    const m = productFeeComponents(
+      [product('Sabun', { admin_pct: 8.25, xtra: true, xtra_category: 'perawatan-kecantikan-perawatan-tubuh' })],
+      cats,
+      0.015,
+    )
+    expect(m.get('sabun')).toBeCloseTo(0.0825 + 0.075)
+  })
   it('XTRA kosong dianggap ikut (sama dengan bawaan Simulasi)', () => {
-    expect(productFeeComponents([product('X', { admin_pct: 5 })], cats).get('x')).toBeCloseTo(0.05 + XTRA_FEE_RATE)
+    expect(productFeeComponents([product('X', { admin_pct: 5 })], cats).get('x')).toBeCloseTo(0.05 + XTRA_DEFAULT)
   })
 })
 

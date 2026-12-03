@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actualFeeRates, analyzeAds, feeRateFromIncome, fullMonthOf, productKey, verdictFor, type AdOrderLine } from '../src/lib/adsMath'
+import { actualFeeRates, analyzeAds, feeRateFromIncome, fullMonthAdsPeriod, fullMonthOf, productKey, verdictFor, type AdOrderLine } from '../src/lib/adsMath'
 import type { AdRow } from '../src/lib/parsers/ads'
 
 const row = (p: Partial<AdRow>): AdRow => ({
@@ -392,5 +392,29 @@ describe('actualFeeRates & analyzeAds — potongan asli per Kode Produk', () => 
     expect(x).toMatchObject({ feeRate: 0.15, feeSource: 'rata-rata' })
     // Untung per barang: 20.000 × (1 − 18%) − 10.000
     expect(a.unitProfit).toBeCloseTo(6_400)
+  })
+})
+
+describe('fullMonthAdsPeriod', () => {
+  const r = (start: string, end: string, source = 'keseluruhan') => ({ period_start: start, period_end: end, source })
+
+  it('satu bulan: tanpa months, periode = bulan itu', () => {
+    const p = fullMonthAdsPeriod([r('2026-10-01', '2026-10-31'), r('2026-10-01', '2026-10-31', 'otomatis'), r('2026-10-01', '2026-10-07')], '2026-10-01', '2026-10-01')
+    expect(p).toMatchObject({ start: '2026-10-01', end: '2026-10-31', months: undefined, missingMonths: [] })
+    expect(p?.reports).toHaveLength(2)
+  })
+
+  it('beberapa bulan: gabungan, bulan tanpa data disebut', () => {
+    const p = fullMonthAdsPeriod([r('2026-08-01', '2026-08-31'), r('2026-10-01', '2026-10-31')], '2026-08-01', '2026-11-01')
+    expect(p).toMatchObject({
+      start: '2026-08-01',
+      end: '2026-10-31',
+      months: ['2026-08-01', '2026-10-01'],
+      missingMonths: ['2026-09-01', '2026-11-01'],
+    })
+  })
+
+  it('tidak ada data 1 bulan penuh di rentang = null', () => {
+    expect(fullMonthAdsPeriod([r('2026-10-01', '2026-10-15'), r('2026-09-01', '2026-09-30')], '2026-10-01', '2026-10-01')).toBeNull()
   })
 })

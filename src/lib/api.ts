@@ -192,18 +192,26 @@ export async function fetchLatestOrderDate(storeId: number): Promise<string | nu
  * Simpan % admin & XTRA untuk semua variasi dengan nama produk ini (Simulasi Harga).
  * `categoryId` ikut disimpan kalau diberikan (null = isian manual); undefined = jangan sentuh kolom itu.
  * admin_pct selalu diisi persen yang berlaku, sebagai cadangan kalau kategorinya nanti dihapus.
+ * `xtraCategory` (kategori Gratis Ongkir XTRA) sama: undefined = jangan sentuh (SQL 20261201 belum dijalankan).
  */
 export async function saveProductFees(
   storeId: number,
   productName: string,
-  adminPct: number,
+  /** null = admin ikut kategori produk Shopee (xtra_category). */
+  adminPct: number | null,
   xtra: boolean,
   categoryId?: number | null,
+  xtraCategory?: { key: string | null; large: boolean },
 ) {
   check(
     await supabase
       .from('products')
-      .update({ admin_pct: adminPct, xtra, ...(categoryId !== undefined ? { fee_category_id: categoryId } : {}) })
+      .update({
+        admin_pct: adminPct,
+        xtra,
+        ...(categoryId !== undefined ? { fee_category_id: categoryId } : {}),
+        ...(xtraCategory !== undefined ? { xtra_category: xtraCategory.key, xtra_large: xtraCategory.large } : {}),
+      })
       .eq('store_id', storeId)
       .eq('product_name', productName),
   )
@@ -226,7 +234,16 @@ export async function fetchStoreSettings(storeId: number): Promise<StoreSettings
   ) as StoreSettingsRow | null
 }
 
-export async function saveStoreSettings(storeId: number, v: SettingsPercent) {
+/**
+ * Simpan pengaturan toko. Selisih tarif XTRA dan jenis penjual hanya dikirim kalau bukan bawaan atau
+ * kolomnya sudah ada (`columns`), supaya toko yang belum menjalankan SQL 20261201010000 / 20261201020000
+ * tetap bisa menyimpan yang lain.
+ */
+export async function saveStoreSettings(
+  storeId: number,
+  v: SettingsPercent,
+  columns: { xtraDiscount?: boolean; sellerType?: boolean } = {},
+) {
   check(
     await supabase.from('store_settings').upsert(
       {
@@ -234,6 +251,8 @@ export async function saveStoreSettings(storeId: number, v: SettingsPercent) {
         ads_target_profit_pct: v.adsTargetProfitPct,
         price_target_margin_pct: v.priceTargetMarginPct,
         return_recovery_pct: v.returnRecoveryPct,
+        ...(columns.xtraDiscount || v.xtraDiscountPct !== 0 ? { xtra_discount_pct: v.xtraDiscountPct } : {}),
+        ...(columns.sellerType || v.sellerType !== 'non_mall' ? { seller_type: v.sellerType } : {}),
       },
       { onConflict: 'store_id' },
     ),

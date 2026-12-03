@@ -23,6 +23,13 @@ export interface Product {
   xtra?: boolean | null
   /** Kategori biaya admin (tabel fee_categories). null = isian manual. Ada setelah SQL 20261014 dijalankan. */
   fee_category_id?: number | null
+  /**
+   * Kategori produk Shopee (kunci di src/lib/shopeeCategories.ts): menentukan biaya XTRA, dan biaya admin kalau
+   * admin_pct kosong. Nama kolom "xtra_category" dari versi awal. null = belum dipilih. Ada setelah SQL 20261201.
+   */
+  xtra_category?: string | null
+  /** Produk ukuran khusus (tarif & batas XTRA lebih tinggi). */
+  xtra_large?: boolean | null
   updated_at: string
 }
 

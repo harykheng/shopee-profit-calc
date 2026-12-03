@@ -1,5 +1,6 @@
 // Kategori biaya admin milik toko: daftar kategori + persen, dan kategori tiap produk.
-// Tarif Shopee berbeda per kategori dan berubah-ubah, jadi tidak ada angka bawaan: diisi sendiri dari Seller Centre.
+// Tarif standar Shopee sudah ada di "Kategori produk" (src/lib/shopeeCategories.ts); kategori buatan toko ini untuk
+// tarif khusus toko (mis. insentif UMK) dan menang atas kategori produk Shopee.
 import { useMemo, useState } from 'react'
 import { Alert, Button, Card, ErrorBox, inputClass } from '../components/ui'
 import { IconSearch } from '../components/icons'
@@ -121,10 +122,10 @@ export function FeeCategoriesPanel({ storeId, categories, onCategories, products
   return (
     <Card title="Kategori biaya admin" className="mb-8">
       <p className="max-w-3xl text-ink-2">
-        Biaya admin Shopee berbeda tiap kategori produk dan bisa berubah. Isi kategori tokomu <strong>sekali</strong>{' '}
-        beserta persennya (lihat Seller Centre → Pusat Edukasi Penjual), lalu pilihkan kategori untuk tiap produk.
-        Kalau Shopee mengubah persennya, ubah di sini saja: semua produk di kategori itu ikut. Halaman Iklan dan
-        Simulasi memakai angka ini.
+        Biaya admin standar Shopee sudah terisi otomatis dari <strong>Kategori produk</strong> di Simulasi. Buat kategori
+        di sini hanya kalau tarif tokomu berbeda dari tabel Shopee (mis. insentif UMK 50%, atau Shopee Mall), lalu
+        pilihkan untuk produknya. Kategori buatan toko menang atas kategori produk. Kalau persennya berubah, ubah di sini
+        saja: semua produk di kategori itu ikut, di Simulasi dan halaman Iklan.
       </p>
 
       {error ? <div className="mt-4"><ErrorBox error={error} /></div> : null}

@@ -22,7 +22,7 @@ describe('resolveSettings', () => {
   it('tanpa baris atau kolom kosong: bawaan (5%, 20%, retur kembali 100%)', () => {
     expect(resolveSettings(null)).toEqual(DEFAULT_SETTINGS)
     expect(resolveSettings({ ads_target_profit_pct: null })).toEqual(DEFAULT_SETTINGS)
-    expect(DEFAULT_SETTINGS).toEqual({ adsTargetProfit: 0.05, priceTargetMargin: 0.2, returnRecovery: 1 })
+    expect(DEFAULT_SETTINGS).toEqual({ adsTargetProfit: 0.05, priceTargetMargin: 0.2, returnRecovery: 1, xtraDiscount: 0, sellerType: 'non_mall' })
   })
   it('persen jadi pecahan; angka numerik dari Postgres (string) juga diterima', () => {
     const s = resolveSettings({ ads_target_profit_pct: 3, price_target_margin_pct: '12.5' as unknown as number, return_recovery_pct: 0 })
@@ -31,7 +31,26 @@ describe('resolveSettings', () => {
     expect(s.returnRecovery).toBe(0) // 0 itu nilai sah, bukan "kosong"
   })
   it('bolak-balik ke persen tanpa sisa desimal', () => {
-    expect(settingsToPercent(DEFAULT_SETTINGS)).toEqual({ adsTargetProfitPct: 5, priceTargetMarginPct: 20, returnRecoveryPct: 100 })
+    expect(settingsToPercent(DEFAULT_SETTINGS)).toEqual({
+      adsTargetProfitPct: 5,
+      priceTargetMarginPct: 20,
+      returnRecoveryPct: 100,
+      xtraDiscountPct: 0,
+      sellerType: 'non_mall',
+    })
+  })
+  it('jenis penjual: hanya "mall" yang dianggap Mall; kosong / kolom belum ada / nilai aneh = non_mall', () => {
+    expect(resolveSettings({ seller_type: 'mall' }).sellerType).toBe('mall')
+    expect(resolveSettings({ seller_type: 'non_mall' }).sellerType).toBe('non_mall')
+    expect(resolveSettings({ seller_type: null }).sellerType).toBe('non_mall')
+    expect(resolveSettings({ seller_type: 'star' }).sellerType).toBe('non_mall')
+    expect(resolveSettings({}).sellerType).toBe('non_mall')
+  })
+  it('selisih tarif XTRA: poin persen jadi pecahan; kolom belum ada / kosong = 0', () => {
+    expect(resolveSettings({ xtra_discount_pct: 1.5 }).xtraDiscount).toBeCloseTo(0.015)
+    expect(resolveSettings({ xtra_discount_pct: '1.50' as unknown as number }).xtraDiscount).toBeCloseTo(0.015)
+    expect(resolveSettings({ ads_target_profit_pct: 5 }).xtraDiscount).toBe(0)
+    expect(settingsToPercent(resolveSettings({ xtra_discount_pct: 1.5 })).xtraDiscountPct).toBe(1.5)
   })
   it('targetsOf mengambil dua target untuk hitungan saran', () => {
     expect(targetsOf(DEFAULT_SETTINGS)).toEqual(DEFAULT_TARGETS)
@@ -39,7 +58,7 @@ describe('resolveSettings', () => {
 })
 
 describe('validateSettings', () => {
-  const ok = { adsTargetProfitPct: 5, priceTargetMarginPct: 20, returnRecoveryPct: 100 }
+  const ok = { adsTargetProfitPct: 5, priceTargetMarginPct: 20, returnRecoveryPct: 100, xtraDiscountPct: 0, sellerType: 'non_mall' as const }
   it('benar', () => expect(validateSettings(ok)).toBeNull())
   it('di luar batas (sama dengan check di database)', () => {
     expect(validateSettings({ ...ok, adsTargetProfitPct: 51 })).toMatch(/setelah iklan/)
@@ -47,10 +66,13 @@ describe('validateSettings', () => {
     expect(validateSettings({ ...ok, priceTargetMarginPct: 91 })).toMatch(/harga jual/)
     expect(validateSettings({ ...ok, returnRecoveryPct: 101 })).toMatch(/retur/)
     expect(validateSettings({ ...ok, returnRecoveryPct: Number.NaN })).toMatch(/retur/)
+    expect(validateSettings({ ...ok, xtraDiscountPct: 1.5 })).toBeNull()
+    expect(validateSettings({ ...ok, xtraDiscountPct: 10.5 })).toMatch(/XTRA/)
+    expect(validateSettings({ ...ok, xtraDiscountPct: -1 })).toMatch(/XTRA/)
   })
   it('batas atas-bawah termasuk', () => {
-    expect(validateSettings({ adsTargetProfitPct: 0, priceTargetMarginPct: 0, returnRecoveryPct: 0 })).toBeNull()
-    expect(validateSettings({ adsTargetProfitPct: 50, priceTargetMarginPct: 90, returnRecoveryPct: 100 })).toBeNull()
+    expect(validateSettings({ adsTargetProfitPct: 0, priceTargetMarginPct: 0, returnRecoveryPct: 0, xtraDiscountPct: 0, sellerType: 'non_mall' as const })).toBeNull()
+    expect(validateSettings({ adsTargetProfitPct: 50, priceTargetMarginPct: 90, returnRecoveryPct: 100, xtraDiscountPct: 10, sellerType: 'mall' as const })).toBeNull()
   })
 })
 

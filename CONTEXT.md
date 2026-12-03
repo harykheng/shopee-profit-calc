@@ -6,7 +6,7 @@ dulu sebelum mengubah kode. Untuk **pemakai aplikasi**: [PANDUAN.md](PANDUAN.md)
 toko, pantau error): [OPERASI.md](OPERASI.md). Fakta produk: [PRODUCT.md](PRODUCT.md). Sistem desain:
 [DESIGN.md](DESIGN.md).
 
-Terakhir diperbarui: 1 Desember 2026 (Cek cepat: mode Batas modal, hanya di `main`/Profit Shopee).
+Terakhir diperbarui: 3 Desember 2026 (file rekap .md lengkap: iklan & semua pesanan).
 
 ---
 
@@ -99,7 +99,7 @@ src/lib/adCandidates.ts     Calon iklan: produk terjual yang belum diiklankan, a
 src/lib/adsLoad.ts          Memuat data untuk analisis iklan (halaman Iklan, Cek cepat, bab Iklan di Rekap)
 src/lib/adsQuickExport.ts   Label Cek cepat + file .md hasil Cek cepat untuk dibagikan ke Claude
 src/lib/hppLimit.ts         Batas modal dari data iklan saja (mode Cek cepat untuk toko lain, hanya Profit Shopee)
-src/lib/recapExport.ts      Angka Bab 1–2 Rekap (recapSummary, dipakai halaman & file) + file .md rekap bulanan
+src/lib/recapExport.ts      Angka Bab 1–2 Rekap (recapSummary, dipakai halaman & file) + file .md rekap (termasuk iklan & semua pesanan)
 src/lib/feeCategories.ts    Kategori biaya admin per toko
 src/lib/storeSettings.ts    Pengaturan hitungan per toko (target untung, retur)
 src/lib/trialLinks.ts       Link uji coba: alamat #/coba?kode=…, cek isian daftar, teks undangan, ringkasan link
@@ -131,6 +131,9 @@ Migration (jalankan berurutan; file baru ditandai):
 | `20261005000000_all_order_statuses.sql` | Semua status pesanan (selesai/proses/batal) + "Pesanan masuk" |
 | `20261006000000_ads.sql` | Laporan & baris data iklan |
 | `20261007000000_product_fee_settings.sql` | `admin_pct` & `xtra` per produk |
+| **`20261201020000_store_seller_type.sql`** | `store_settings.seller_type` (`non_mall` / `mall`, null = non_mall): tabel admin per kategori & Biaya Pembayaran Mall. Boleh sebelum/sesudah deploy: tanpa SQL ini semua toko Non-Mall, menyimpan Shopee Mall ditolak dengan petunjuk SQL |
+| **`20261201010000_store_xtra_discount.sql`** | `store_settings.xtra_discount_pct` (0–10 poin persen): tarif XTRA toko lebih rendah dari tabel Shopee, berlaku untuk semua kategori XTRA, termasuk bawaan 9% kalau kategori belum dipilih. Boleh sebelum/sesudah deploy: tanpa SQL ini selisih = 0, dan menyimpan selisih ≠ 0 ditolak dengan petunjuk SQL |
+| **`20261201000000_product_xtra_category.sql`** | `products.xtra_category` (kunci kategori produk Shopee dari `src/lib/shopeeCategories.ts`, untuk admin & XTRA) & `products.xtra_large` (ukuran khusus). Kolom di tabel yang sudah ada: RLS, ekspor & hapus ikut. Boleh sebelum/sesudah deploy: tanpa SQL ini dropdown tetap menghitung, kategorinya saja tidak disimpan |
 | `20261012000000_multi_tenant.sql` | `store_members`, `active_until`, RLS per toko |
 | `20261013000000_read_only_when_expired.sql` | Baca saja kalau langganan habis |
 | `20261014000000_fee_categories.sql` | Kategori biaya admin |
@@ -183,7 +186,8 @@ selisih < Rp1 karena pembulatan. **ID Produk** di Excel penghasilan = **Kode Pro
 
 Konstanta (`src/lib/adsMath.ts`, sebagian bisa diubah per toko lewat `store_settings`):
 `ADS_TARGET_PROFIT = 5%`, `PRICE_TARGET_MARGIN = 20%`, `DEFAULT_FEE_RATE = 15%`,
-`MIN_SALES_FOR_VERDICT = 3`, `HERO_FACTOR = 1,2`, `MAX_TARGET_ROAS = 50`, `XTRA_FEE_RATE = 4%`,
+`MIN_SALES_FOR_VERDICT = 3`, `HERO_FACTOR = 1,2`, `MAX_TARGET_ROAS = 50`, `XTRA_FEE_RATE = 4%` (tarif lama, hanya
+cadangan `simulatePrice` kalau `xtraRate` tidak diberikan; halaman selalu memberi `xtraRate`),
 `MIN_LINES_FOR_ACTUAL_FEE = 3`. Rekap: `THIN_MARGIN = 10%` (`recapMath.ts`), `MAX_SHIFT_DAYS = 2`.
 
 **Status bulan** "Angka final" kalau: laporan penghasilan ada, semua uang cair ketemu pesanannya
@@ -223,8 +227,24 @@ iklan (`resolveProductFee`; ID Produk dicari dari nama di laporan penghasilan). 
 Sengaja hanya cek untung: tanpa data dilihat/klik (export Performa Produk belum dibaca), jadi tidak ada
 "perkiraan untung kalau diiklankan". Tahap 2 (belum): parser Performa Produk untuk konversi, butuh tabel baru.
 
-**Simulasi Harga** — potongan per komponen: admin % × harga + XTRA 4% × harga + biaya proses tetap per
-order (bawaan Rp1.250) + packaging. Saran harga dari modal (`priceLadder`), Grup iklan
+**Simulasi Harga** — potongan per komponen: admin % × harga + XTRA + biaya proses tetap per
+order (bawaan Rp1.250) + packaging. **Kategori produk Shopee** (`src/lib/shopeeCategories.ts`, 334 pilihan,
+disimpan di `products.xtra_category`) mengisi admin & XTRA sekaligus; dicari lewat `CategoryCombobox`
+(nama, sub kategori, jenis produk). Admin: tabel Non-Star/Star/Star+ dan tabel Shopee Mall (seller.shopee.co.id/edu/article/15965), dipilih
+`store_settings.seller_type` (`adminPctOf`). Shopee Mall + Biaya Pembayaran 1,8% maks Rp50.000 per barang
+(article/6756; `paymentRateOf` → `simulatePrice` `paymentRate`/`paymentCap`). Saran harga dengan beberapa batas
+per barang dihitung per rentang harga di antara titik batas. Mall memakai tabel XTRA baru (Mall resminya mulai
+1 Jan 2027; selisih 3 poin bisa diisi sementara). Urutan admin (`effectiveAdminPct`): kategori buatan
+toko > `admin_pct` (isian sendiri) > kategori produk Shopee (disimpan dengan `admin_pct` null supaya ikut tabel).
+XTRA = min(% kategori × harga, batas per barang) (tarif mulai 1 Des 2026 Non-Mall / 1 Jan 2027 Mall; ukuran biasa
+1,5–11% maks Rp60.000, ukuran khusus 3,5–13% maks Rp80.000; seller.shopee.co.id/edu/article/24877). Kedua tabel
+digabung per jenis produk; sub kategori yang tarifnya beda antar jenis dipecah (kunci `<sub>--<jenis pertama>`).
+Kategori tanpa tarif XTRA (Bahan Pokok, Tiket, dll.) → bawaan.
+Kategori belum dipilih → seperti kelompok E (`DEFAULT_XTRA_PCT` 9% / 11%, dengan batas; keputusan pemilik
+1 Des 2026, 4% lama terlalu rendah). Persen kategori (termasuk bawaan) dikurangi `store_settings.xtra_discount_pct`
+(selisih tarif toko; contoh Harel Beauty: Perawatan Tubuh tabel 9%, pesanan asli 7,5% → 1,5; tarif lama
+juga 1,5 di bawah tabel: kelompok D 5,5% vs asli 4%). Saran harga: kalau XTRA kena batas, batasnya dihitung sebagai biaya
+tetap. Halaman Iklan (`productFeeComponents`) memakai % kategori XTRA produk (tanpa batas). Saran harga dari modal (`priceLadder`), Grup iklan
 (`simulateAdGroup`, tidak disimpan).
 
 ## 7. Halaman
@@ -305,9 +325,15 @@ npm run build
 | (16 Nov) | **Panduan pengguna baru** (`src/lib/onboarding.ts`, `src/components/Onboarding.tsx`): Upload laporan Shopee → Masukkan HPP → Lihat hasil keuntungan, menggantikan layar "3 langkah" lama di Rekap kosong (yang hilang setelah file pertama sehingga langkah HPP tidak pernah terlihat). Langkah dari data (`fetchSetupProgress`: ada pesanan, ada penghasilan, jumlah produk & HPP kosong). Tampil kalau belum ada pesanan/penghasilan, atau HPP belum ada sama sekali / panduan sudah pernah tampil di perangkat ini (`localStorage onboarding:<toko>`); toko lama dengan produk baru tanpa HPP tidak kena (urusan pengingat bulanan). Selesai = upload + HPP lengkap → Rekap langsung tampil + kartu "3 dari 3 langkah selesai" di hari itu. Selama panduan tampil, kartu pengingat bulanan disembunyikan; Upload & HPP menampilkan baris langkah. Simpan HPP kini memanggil `notifyDataChanged`. Tanpa SQL. |
 | (18 Nov) | Pelanggan: tombol **Reset data** per toko (`ResetDataDialog`, `src/lib/storeReset.ts`): kosongkan pesanan, penghasilan, produk & HPP, biaya, iklan, simulasi terpakai; nama toko/akun/langganan/pengaturan tetap; konfirmasi dengan mengetik nama toko. Hanya pengelola (di Rekap/panduan pelanggan sengaja tidak ada: uji coba bisa memakainya untuk melewati batas 1 bulan data). SQL 20261118. |
 | (27 Nov) | Rekap: tombol **Download rekap (.md)** (`src/lib/recapExport.ts`): untung, status bulan + hal yang belum lengkap, diagnosa, hitungan dari omzet, per bulan, per produk (urut paling untung), cara membaca, contoh pertanyaan untuk Claude. Angka Bab 1–2 kini dihitung satu fungsi `recapSummary` (halaman & file sama; rumus tidak berubah). Tanpa data pembeli, tanpa bab iklan. Dibuat di browser. Tanpa SQL. |
-| (1 Des, **hanya branch `main`**) | Cek cepat: mode **Batas modal (toko lain)** (`src/lib/hppLimit.ts`, `src/pages/HppLimitCheck.tsx`), tampil hanya kalau bukan HitungCuan (`!isHitungCuan`). Dari data iklan saja: harga = omzet ÷ terjual, ROAS nyata = ROAS Shopee × (1 − anggapan batal + retur), batas modal balik modal = harga × (1 − potongan) − harga ÷ ROAS nyata, batas untung = itu − target untung × harga (dibulatkan ke bawah per Rp50). Potongan & batal + retur diisi manual (awal: potongan toko, 10%); HPP/pesanan/potongan toko tidak dipakai; export pesanan ditolak di mode ini. Opsional modal per produk → untung/rugi; tombol salin teks untuk chat. Rumus untung bulanan tidak berubah. Tanpa SQL. |
+| (1 Des) | Simulasi Harga: biaya Gratis Ongkir XTRA **per kategori produk Shopee** (dropdown `XtraPicker` di Satu produk & tiap baris Grup iklan, + ukuran khusus) menggantikan 4% tetap. Tabel tarif di kode (`src/lib/xtraCategories.ts`, 278 baris dari artikel Seller Centre; baris sepeda motor di halaman Shopee tertulis di bawah Perlengkapan Rumah, di sini kategori Sepeda Motor). `simulatePrice` / `simulateAdGroup` terima `xtraRate` + `xtraCap`. Kategori disimpan per produk lewat tombol Simpan. SQL 20261201. |
+| (1 Des) | Akun → Pengaturan hitungan: **selisih tarif Gratis Ongkir XTRA** dari tabel Shopee (poin persen), dipakai `xtraRateOf` di Simulasi & `productFeeComponents` di Iklan. Keterangan ukuran khusus (≥ 5 kg / sisi ≥ 60 cm / ≥ 20.000 cm³) dan "harga setelah diskon & voucher yang kamu tanggung" di kolom Harga jual. SQL 20261201010000. |
+| (1 Des) | Kategori XTRA **belum dipilih** kini dihitung seperti kelompok E (9% / 11%, dengan batas, ikut selisih toko), bukan 4% lama (keputusan pemilik). Contoh angka di PANDUAN dihitung ulang. Tanpa SQL. |
+| (1 Des) | **Kategori produk Shopee** satu untuk admin & XTRA: `src/lib/shopeeCategories.ts` (menggantikan `xtraCategories.ts`) menggabungkan tabel admin Non-Star/Star/Star+ (artikel 15965) dan XTRA (24877) per jenis produk; kotak cari `CategoryCombobox` (jenis produk ikut dicari, mis. "sabun"), Biaya admin jadi dropdown (Ikut kategori / kategori buatan toko / Isi sendiri), keterangan XTRA & ukuran khusus jadi ikon ⓘ (`InfoTip`, hover + ketuk). Kategori biaya admin buatan toko kini opsional (tarif khusus, mis. insentif UMK). Tanpa SQL baru (kolom `xtra_category` dari 20261201). |
+| (1 Des) | **Shopee Mall**: Akun → Pengaturan hitungan → Jenis penjual; tabel admin Mall per kategori (kolom `adminPctMall`, 334 pilihan; "2.50%" bertitik di halaman Shopee kini terbaca benar) dan Biaya Pembayaran 1,8% maks Rp50.000 (baris nota sendiri, ikut saran harga & Grup iklan, Iklan memakai admin Mall). SQL 20261201020000. |
+| (1 Des, dari `main`) | Cek cepat: mode **Batas modal (toko lain)** (`src/lib/hppLimit.ts`, `src/pages/HppLimitCheck.tsx`), tampil hanya kalau bukan HitungCuan (`!isHitungCuan`). Dari data iklan saja: harga = omzet ÷ terjual, ROAS nyata = ROAS Shopee × (1 − anggapan batal + retur), batas modal balik modal = harga × (1 − potongan) − harga ÷ ROAS nyata, batas untung = itu − target untung × harga (dibulatkan ke bawah per Rp50). Potongan & batal + retur diisi manual (awal: potongan toko, 10%); HPP/pesanan/potongan toko tidak dipakai; export pesanan ditolak di mode ini. Opsional modal per produk → untung/rugi; tombol salin teks untuk chat. Rumus untung bulanan tidak berubah. Tanpa SQL. |
 | (17 Nov) | Data sample Cek cepat evaluasi 11.11: `npm run sample:1111` (`scripts/make-sample-1111.mjs`) → `sample-store/cek-cepat-1111/` (export pesanan 1–14 Nov + data iklan 2 periode 7 hari). Katalog/SKU/HPP sama dengan `npm run sample`; skenario: harga promo menaikkan ROAS balik modal (Sunscreen turun ke Lanjut, pantau; Micellar Stop), batal tinggi (Paket Hemat Stop), iklan tanpa penjualan (Hair Serum Stop), produk baru tanpa HPP (Glow Kit, Isi HPP). Tanpa SQL, tanpa perubahan aplikasi. |
 | (18 Nov) | Data sample "laris belum tentu untung": `npm run sample:2produk` (`scripts/make-sample-2produk.mjs`) → `sample-store/2-produk/` (export pesanan + penghasilan "Sudah Dilepas" .xlsx Oktober 2026, 2 produk, 1 barang per pesanan; potongan per unit A Rp8.000, B Rp12.000 dari uang masuk asli). Tanpa SQL, tanpa perubahan aplikasi. |
+| (3 Des) | File **rekap .md** kini lengkap: bagian **Iklan** (data iklan 1 bulan penuh di periode rekap, `loadMonthsAds` + `fullMonthAdsPeriod`; beberapa bulan = gabungan seperti halaman Iklan, kolom per bulan): untung setelah iklan, Takedown, tabel per produk, calon iklan, peringatan (bulan tanpa data, biaya belum dirinci, Biaya Iklan Shopee di halaman Biaya ≠ data iklan), definisi ROAS; bagian **Semua pesanan** (tab pesanan + perkiraan untung), "kenapa N barang", dan catatan masa pengembalian. Label iklan (`AD_VERDICT_LABEL`/`AD_VERDICT_ORDER`) dan pembulatan target ROAS ke atas (`roundUpRoas`) dipindah ke adsMath supaya halaman Iklan & file sama. Bab 3 Rekap memakai `loadMonthsAds`. Rumus untung tidak berubah. Tanpa SQL. |
 
 ## 11. Keputusan & ide yang belum dikerjakan
 

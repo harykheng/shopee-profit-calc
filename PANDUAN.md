@@ -297,10 +297,19 @@ Yang dicek:
 ### Download rekap (.md)
 
 Tombol **Download rekap (.md)** di samping pilihan bulan menyimpan rekap bulan (atau beberapa bulan) yang
-sedang dilihat sebagai satu file. Isinya sama dengan halaman Rekap: untung bersih, status bulan (final atau
-apa yang belum lengkap), "Kenapa untungnya segini?", hitungan dari omzet sampai untung, tabel per bulan
-(kalau beberapa bulan), dan tabel per produk (urut dari yang paling untung). **Tidak ada data pembeli**
-(nomor pesanan, nama, alamat). Bagian iklan per produk tidak ikut; untuk itu pakai Cek cepat di halaman Iklan.
+sedang dilihat sebagai satu file. Isinya sama dengan halaman Rekap:
+- untung bersih, status bulan (final atau apa yang belum lengkap), pesanan yang masih bisa diretur, dan
+  "Kenapa untungnya segini?";
+- hitungan dari omzet sampai untung, plus "kenapa N barang" kalau jumlah barangnya beda dengan yang dipesan;
+- **Iklan**: untung setelah iklan, iklan yang sebaiknya dimatikan (Takedown), tabel per produk yang diiklankan
+  (biaya, ROAS nyata, balik modal, target ROAS isi di Shopee, untung setelah iklan), dan produk terjual yang
+  layak diiklankan. Untuk beberapa bulan, iklan digabung seperti "Gabungkan beberapa bulan" di halaman Iklan,
+  dengan kolom per bulan. Hanya data iklan **1 bulan penuh** yang dipakai; kalau belum ada, file menyebutnya;
+- **Semua pesanan** yang masuk (selesai, masih diproses, batal) dan untung dari pesanan yang selesai;
+- tabel per bulan (kalau beberapa bulan) dan per produk (urut dari yang paling untung).
+
+**Tidak ada data pembeli** (nomor pesanan, nama, alamat). Data iklan dihitung saat tombol ditekan, jadi
+tombolnya menampilkan "Menyiapkan file…" sebentar.
 
 Kegunaannya:
 - **Arsip bulanan**: simpan di laptop/Drive supaya angka bulan lalu tetap ada walau datanya diubah.
@@ -548,7 +557,7 @@ melihat atau mengeklik produkmu. Mulai dengan budget kecil, lalu lihat hasilnya 
 
 Dipakai **sebelum jualan produk baru atau sebelum ganti harga**. Isi beberapa angka (atau pilih
 produk yang sudah pernah di-upload), hasilnya langsung keluar. Angka simulasi **tidak disimpan**;
-kalau halaman ditutup, isinya hilang. Yang bisa disimpan hanya **% admin dan XTRA per produk**
+kalau halaman ditutup, isinya hilang. Yang bisa disimpan hanya **% admin dan XTRA (termasuk kategorinya) per produk**
 (lihat di bawah). Untuk **grup iklan** (beberapa produk dengan satu target ROAS), lihat bagian
 "Grup iklan" di bawah.
 
@@ -577,9 +586,10 @@ hilang.
 | Kolom | Isi | Bawaan |
 |---|---|---|
 | **HPP per unit jual** | Modal per 1 unit yang dijual di Shopee. Paket/bundling: HPP per paket. | – |
-| **Harga jual** | Harga jual per unit/paket. **Kosongkan** untuk melihat saran harga dari modal (lihat di bawah). | – |
-| **Biaya admin** | Persen biaya admin kategori produk itu (boleh pakai koma, mis. 8,25) | 8,25% |
-| **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini (potongan 4%) | dicentang |
+| **Harga jual** | Harga jual per unit/paket **setelah diskon dan voucher yang kamu tanggung** (Shopee menghitung biaya admin dan XTRA dari harga ini). **Kosongkan** untuk melihat saran harga dari modal (lihat di bawah). | – |
+| **Kategori produk** | Ketik nama kategori atau jenis produk (mis. *sabun*), lalu pilih. Mengisi biaya admin dan XTRA sekaligus. | belum dipilih |
+| **Biaya admin** | Dropdown: **Ikut kategori** (bisa dipilih setelah Kategori produk diisi), kategori buatan toko, atau **Isi sendiri** (muncul kolom persen, boleh pakai koma, mis. 8,25). | ikut kategori; kategori belum dipilih: Isi sendiri 8,25% |
+| **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini. Persennya mengikuti **Kategori produk** (lihat [Kategori produk: biaya admin & XTRA](#kategori-produk-biaya-admin--xtra)). Belum dipilih = dihitung seperti Perawatan & Kecantikan (9%, maks Rp60.000). | dicentang, kategori belum dipilih (9%) |
 | **Biaya tambahan** | Tombol **+ Tambah biaya lain** untuk biaya di luar daftar ini (mis. komisi affiliate, cashback, biaya layanan). Tiap baris diberi nama dan dipilih **%** (dari harga jual) atau **Rp** (per order). Diingat di browser ini untuk semua produk di toko itu; tidak ikut tombol *Simpan untuk produk ini*. Hanya di simulasi satu produk. | kosong |
 | **Biaya proses pesanan** | Biaya tetap per order dari Shopee | Rp1.250 |
 | **Packaging per order** | Bubble wrap, lakban, kardus, dll. per order | Rp0 |
@@ -589,7 +599,7 @@ hilang.
 ### Belum tahu mau jual berapa? (saran harga dari modal)
 
 Untuk produk baru: isi **HPP** saja dan biarkan **Harga jual** kosong. Halaman langsung menjawab,
-mis. **"Modal Rp5.000: jual minimal Rp10.000, isi target ROAS 4,94."**, dan menampilkan kartu
+mis. **"Modal Rp5.000: jual minimal Rp11.000, isi target ROAS 4,78."**, dan menampilkan kartu
 **Pilih harga jual**:
 
 | Harga | Arti |
@@ -603,8 +613,8 @@ Di setiap harga tertulis untung per order, **target ROAS yang diisi di Shopee**,
 kalau iklan mendapat ROAS realistis. Tekan **Pakai** untuk memakai harga itu; rinciannya langsung
 muncul seperti biasa. Semua harga dibulatkan ke atas ke Rp1.000.
 
-Contoh modal Rp5.000 (admin 8,25%, ikut XTRA, proses Rp1.250, ROAS realistis 5,5): Rp9.000 butuh
-ROAS 7,52 (terlalu tinggi), **Rp10.000 cukup ROAS 4,94**, Rp12.000 cukup ROAS 3,27. Untuk barang
+Contoh modal Rp5.000 (admin 8,25%, ikut XTRA 9%, proses Rp1.250, ROAS realistis 5,5): Rp10.000 butuh
+ROAS 6,56 (terlalu tinggi), **Rp11.000 cukup ROAS 4,78**, Rp13.000 cukup ROAS 3,37. Untuk barang
 murah, biaya proses Rp1.250 per order terasa berat, jadi harganya biasanya perlu ±2× modal.
 
 ### Memakai produk yang sudah di-upload
@@ -617,23 +627,24 @@ Setelah produk dipilih, kolom-kolom ini terisi otomatis. Di bawah kolomnya tertu
 | **HPP** | Halaman HPP. Kalau masih kosong, muncul peringatan dan tombol **Isi HPP**. |
 | **Harga jual** | Harga per barang di **pesanan terakhir** variasi itu (pesanan batal tidak dihitung), beserta tanggalnya |
 | **ROAS aktual** | **ROAS nyata** produk itu di data iklan **terbaru** (halaman Iklan). Kosong kalau produknya tidak diiklankan di periode itu. |
-| **Biaya admin & XTRA** | Nilai yang pernah disimpan untuk produk ini; kalau belum pernah, nilai bawaan (8,25% dan ikut XTRA) |
+| **Biaya admin & XTRA** | Nilai yang pernah disimpan untuk produk ini (termasuk kategori XTRA dan ukuran khusus); kalau belum pernah, nilai bawaan (8,25%, ikut XTRA, kategori belum dipilih) |
 
 Semua angka tetap **bisa diubah**. Contoh: ubah harga jual untuk melihat efeknya kalau harga
 dinaikkan. Mengubah angka di sini tidak mengubah data di halaman lain.
 
-**% admin dan XTRA tidak ada di file export Shopee**, jadi diisi sendiri. Isi sekali yang benar,
+**% admin dan XTRA tidak ada di file export Shopee**, jadi dipilih lewat **Kategori produk** (lihat
+[Kategori produk: biaya admin & XTRA](#kategori-produk-biaya-admin--xtra)). Pilih sekali yang benar,
 lalu tekan **Simpan untuk produk ini**. Nilainya tersimpan untuk **semua variasi**
 produk itu dan dipakai lagi di semua perangkat dan semua akun.
 
-**Kategori biaya admin.** Biaya admin Shopee berbeda tiap kategori dan bisa berubah, jadi aplikasi
-tidak punya tabel tarif bawaan. Buka **Kategori biaya admin** di bagian atas halaman Simulasi Harga,
-buat daftar kategori tokomu sekali (mis. "Skincare" 8,25%, "Aksesori" 4,5%; lihat angkanya di
-Seller Centre → Pusat Edukasi Penjual), lalu pilihkan kategori untuk tiap produk di bagian
-"Kategori tiap produk". Setelah itu:
+**Kategori biaya admin (buatan toko, opsional).** Tarif standar Shopee sudah terisi dari Kategori
+produk. Buat kategori sendiri hanya kalau tarif tokomu **berbeda** dari tabel Shopee, misalnya toko
+yang dapat **insentif UMK 50%** (Perawatan Tubuh 8,25% → 4,125%) atau penjual **Shopee Mall**. Buka
+**Kategori biaya admin** di bagian atas halaman Simulasi Harga, buat daftar kategori tokomu (mis.
+"Skincare UMK" 4,125%), lalu pilihkan kategori untuk tiap produk di bagian "Kategori tiap produk".
+Setelah itu:
 
-- Di Simulasi, memilih produk langsung mengisi % admin dari kategorinya (kolom % terkunci; pilih
-  "Isi persen sendiri" kalau mau persen khusus).
+- Di Simulasi, kategori buatan toko muncul di dropdown **Biaya admin** dan menang atas kategori produk.
 - Kalau Shopee mengubah persen sebuah kategori, ubah satu kali di daftar: semua produk di kategori
   itu ikut, di Simulasi maupun di halaman Iklan.
 - Menghapus kategori tidak menghapus produk: produk kembali ke isian manual dengan persen
@@ -641,13 +652,69 @@ Seller Centre → Pusat Edukasi Penjual), lalu pilihkan kategori untuk tiap prod
 
 Tekan **Ganti / isi manual** untuk memilih produk lain atau mengisi semuanya sendiri.
 
+### Kategori produk: biaya admin & XTRA
+
+Di kolom **Kategori produk**, ketik nama kategori atau **jenis produk**, mis. *sabun*, *serum*, *kaos*,
+lalu pilih dari daftar. Setiap pilihan menampilkan biaya admin dan XTRA-nya, mis. *Perawatan Tubuh ·
+Sabun Mandi · admin 8,25% · XTRA 9%*. Satu pilihan mengisi **dua-duanya**:
+
+- **Biaya admin** jadi dropdown: **Ikut kategori (8,25%)**, kategori buatan toko (kalau ada), atau
+  **Isi sendiri** (muncul kolom persen). Tarifnya dari tabel Shopee sesuai **Jenis penjual** tokomu di
+  **Akun → Pengaturan hitungan**: **Non-Star, Star, atau Star+** (tarifnya sama; contoh Perawatan Tubuh
+  8,25%) atau **Shopee Mall** (Perawatan Tubuh 9,95%).
+- **Gratis Ongkir XTRA** memakai persen kategori itu (lihat di bawah).
+- **Shopee Mall** juga kena **Biaya Pembayaran 1,8%** dari harga jual (maks Rp50.000 per barang), semua
+  kategori. Muncul sebagai baris sendiri di Rincian per order dan ikut dihitung di saran harga & Grup iklan.
+
+Ikon ⓘ di samping kolom menjelaskan asal angkanya; arahkan kursor (laptop) atau ketuk (HP).
+Di **Grup iklan**, setiap baris punya kolom Kategori produk yang sama; memilihnya mengisi Biaya admin
+baris itu (tetap bisa diubah).
+
+#### Biaya Gratis Ongkir XTRA per kategori
+
+Sejak **1 Desember 2026** (penjual Non-Shopee Mall; Shopee Mall mulai **1 Januari 2027**) biaya
+Gratis Ongkir XTRA **berbeda per kategori produk**, bukan lagi 4% untuk semua (aplikasi dulu memakai 4%):
+
+- **Produk ukuran biasa**: 1,5% sampai 11% dari harga jual, **maks Rp60.000 per barang**.
+- **Produk ukuran khusus**: 3,5% sampai 13%, **maks Rp80.000 per barang**.
+- Contoh: semua sub kategori **Perawatan & Kecantikan** (Perawatan Wajah, Kosmetik, Parfum, dll.)
+  **9%** (ukuran khusus 11%).
+
+Cara pakai: pilih **Kategori produk** (di atas), lalu centang **Ikut Gratis Ongkir XTRA**; persennya
+tertulis di sampingnya. Beberapa sub kategori punya lebih dari satu tarif; pilihannya diberi nama jenis
+produk (mis. *Perawatan Diri: Hand Sanitizer*). Kalau produkmu **ukuran khusus**
+(berat 5 kg atau lebih, atau panjang/lebar/tinggi 60 cm atau lebih, atau volume 20.000 cm³ atau lebih),
+centang **Produk ukuran khusus**. Rincian per order langsung memakai persen dan batas yang benar,
+begitu juga saran harga dari modal.
+
+Pilih produk yang sudah di-upload lalu tekan **Simpan untuk produk ini**: kategori produk ikut tersimpan
+untuk semua variasinya, dan halaman **Iklan** ikut memakai biaya admin & XTRA-nya untuk produk itu.
+
+Tarif diambil dari Seller Centre → Pusat Edukasi Penjual, artikel *Kategori Produk Gratis Ongkir
+XTRA* dan *Rincian Biaya Penjual Shopee per Kategori Produk*. Penjual **Shopee Mall** sampai 31 Desember 2026 masih memakai tarif XTRA lama (umumnya 3 poin lebih
+rendah, maks Rp40.000 per barang), jadi hasilnya sedikit lebih tinggi dari kenyataan sampai tanggal itu.
+Kalau mau tepat di bulan Desember, isi selisih tarif XTRA **3** di Pengaturan hitungan, lalu kembalikan ke
+0 mulai 1 Januari 2027.
+
+**Tarif di pesananmu lebih rendah dari tabel?** Bisa terjadi: ada toko yang dipotong lebih kecil dari
+tabel Shopee (contoh: Perawatan Tubuh di tabel 9%, di pesanan 7,5%). Cek satu pesanan di Seller Centre →
+**Pesanan Saya → Periksa Rincian → Informasi Pembayaran**: bagi **Biaya Gratis Ongkir XTRA** dengan harga
+produknya (Rp5.400 ÷ Rp72.000 = 7,5%). Selisihnya dengan tabel (9 − 7,5 = **1,5**) diisi di **Akun →
+Pengaturan hitungan → Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee**. Semua kategori
+di Simulasi dan halaman Iklan langsung ikut turun, dan di bawah pilihan kategori tertulis
+"Tabel Shopee 9% − 1,5 poin". Produk yang kategorinya belum dipilih (perkiraan 9%) juga ikut dikurangi.
+
+**Kategori belum dipilih** dihitung seperti **Perawatan & Kecantikan** (tabel 9%, ukuran khusus 11%, maks
+Rp60.000/Rp80.000), kira-kira tengah tabel Shopee. Kalau produkmu di kategori lain, pilih kategorinya supaya
+tepat: misalnya Handphone hanya 1,5% dan Kamera 5%, sedangkan Aksesoris Rambut 11%.
+
 ### Rincian per order (nota)
 
 ```
   Harga jual                    Rp…
 − Biaya admin                   Rp…   (admin % × harga jual)
 − Biaya proses pesanan          Rp…   (tetap per order)
-− Gratis Ongkir XTRA            Rp…   (4% × harga jual, kalau ikut)
+− Gratis Ongkir XTRA            Rp…   (% kategori × harga jual, maks Rp60.000/Rp80.000 per barang, kalau ikut)
 − Biaya tambahan (kalau ada)    Rp…   (satu baris per biaya, % × harga jual atau Rp per order)
 − Packaging                     Rp…
 = Penghasilan                   Rp…   (uang cair per order, setelah packaging)
@@ -680,10 +747,10 @@ Muncul kotak dengan stiker **IKLAN UNTUNG** (hijau) atau **IKLAN RUGI** (merah) 
 - **Biaya iklan per order** = harga jual ÷ ROAS aktual
 - **Untung setelah iklan** = untung per order − biaya iklan per order
 
-Contoh: HPP Rp46.668, harga Rp65.000, admin 8,25%, ikut XTRA, ROAS aktual 6,94:
-- untung per order ±Rp9.120;
+Contoh: HPP Rp46.668, harga Rp65.000, admin 8,25%, ikut XTRA 9%, ROAS aktual 6,94:
+- untung per order ±Rp5.870;
 - biaya iklan per order ±Rp9.366;
-- jadi **iklan rugi ±Rp246 per order**. Balik modal butuh ROAS 7,13, sedangkan ROAS aktual baru 6,94.
+- jadi **iklan rugi ±Rp3.496 per order**. Balik modal butuh ROAS 11,07, sedangkan ROAS aktual baru 6,94.
 
 ### Grup iklan (beberapa produk, satu target ROAS)
 
@@ -821,13 +888,15 @@ yang kamu upload. Hanya bisa diisi sekali; kalau salah, hubungi admin.
 
 ### Pengaturan hitungan (per toko)
 
-Tiga angka yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh punya sendiri:
+Lima pengaturan yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh punya sendiri:
 
 | Pengaturan | Artinya | Bawaan |
 |---|---|---|
+| **Jenis penjual** | **Non-Star, Star, atau Star+**, atau **Shopee Mall**. Menentukan tabel biaya admin per kategori produk; Shopee Mall juga kena Biaya Pembayaran 1,8% (maks Rp50.000 per barang). Dipakai Simulasi Harga dan halaman Iklan | Non-Star, Star, atau Star+ |
 | **Target untung setelah iklan** | Untung yang kamu inginkan dari harga jual setelah dikurangi potongan Shopee, modal, dan iklan. Menentukan saran target ROAS (Simulasi Harga) dan label Hero / Aman / ROAS terlalu kecil / Takedown di halaman Iklan | 5% |
 | **Target untung harga jual** | Untung yang kamu inginkan dari harga jual sebelum iklan. Menentukan saran harga; produk yang untungnya di bawah angka ini diberi saran menaikkan harga | 20% |
 | **Barang retur yang bisa dijual lagi** | 100% = barang retur kembali ke stok (modalnya tidak hilang). 0% = seluruh modal barang retur dihitung sebagai kerugian | 100% |
+| **Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee** | Dalam poin persen, untuk toko yang di pesanannya dipotong lebih kecil dari tabel XTRA Shopee (lihat [Biaya Gratis Ongkir XTRA per kategori](#kategori-produk-biaya-admin--xtra)). Contoh tabel 9%, pesanan 7,5% → isi 1,5. Dipakai Simulasi Harga dan halaman Iklan | 0 |
 
 Contoh: kalau margin produkmu memang tipis (mis. 12%), target 5% setelah iklan akan membuat hampir
 semua iklan berlabel "ROAS terlalu kecil". Turunkan targetnya ke 2–3% supaya label mencerminkan

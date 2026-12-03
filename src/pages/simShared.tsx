@@ -1,9 +1,24 @@
 // Bagian yang dipakai bersama oleh Simulasi satu produk dan Simulasi grup iklan.
-import { useState, type ReactNode } from 'react'
-import { IconCornerDownRight, IconPlus, IconX } from '../components/icons'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { IconCornerDownRight, IconInfo, IconPlus, IconSearch, IconX } from '../components/icons'
 import { RupiahInput } from '../components/pickers'
 import { inputClass } from '../components/ui'
 import { extraFeeLabel, type ExtraFee } from '../lib/extraFees'
+import { formatRupiah } from '../lib/format'
+import {
+  DEFAULT_XTRA_PCT,
+  adminPctOf,
+  adminRatesLabel,
+  XTRA_RATES_LABEL,
+  findShopeeCategory,
+  matchingType,
+  searchShopeeCategories,
+  shopeeCategoryLabel,
+  xtraRateOf,
+  type SellerType,
+  type ShopeeCategory,
+  type XtraRate,
+} from '../lib/shopeeCategories'
 
 export const DEFAULTS = {
   adminPct: 8.25,
@@ -295,3 +310,309 @@ export function ExtraFeesEditor({ fees, onChange }: { fees: ExtraFee[]; onChange
     </div>
   )
 }
+
+// --- Kategori produk Shopee, biaya admin, Gratis Ongkir XTRA -------------------------------
+
+export interface XtraChoice {
+  on: boolean
+  /** Kunci kategori produk Shopee (src/lib/shopeeCategories.ts); null = belum dipilih. Juga menentukan admin. */
+  category: string | null
+  large: boolean
+}
+
+/** Isian XTRA untuk simulatePrice / simulateAdGroup. `discount` = selisih tarif toko (pecahan). */
+export function xtraInputs(c: XtraChoice, discount = 0): { xtra: boolean; xtraRate: number; xtraCap: number | null } {
+  const r = xtraRateOf(findShopeeCategory(c.category), c.large, discount)
+  return { xtra: c.on, xtraRate: r.rate, xtraCap: r.cap }
+}
+
+/** "9% × harga jual, maks Rp60.000 per barang". */
+export function xtraRateText(r: XtraRate): string {
+  return `${decimal(r.rate * 100)}% × harga jual${r.cap !== null ? `, maks ${formatRupiah(r.cap)} per barang` : ''}`
+}
+
+/**
+ * Ikon ⓘ dengan keterangan: terbuka saat kursor di atasnya (laptop) atau diketuk (HP/iPad, tidak ada hover).
+ * Tertutup lagi dengan ketuk di luar atau Esc. Kotaknya selebar baris induk (induk harus `relative`).
+ */
+export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  const [hover, setHover] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  const open = hover || pinned
+  useEffect(() => {
+    if (!open) return
+    const shut = () => {
+      setPinned(false)
+      setHover(false)
+    }
+    const outside = (e: Event) => ref.current && !ref.current.contains(e.target as Node) && shut()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && shut()
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  return (
+    <span ref={ref} className="shrink-0" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setPinned((v) => !v)}
+        className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:text-accent ${
+          open ? 'text-accent' : 'text-ink-3'
+        }`}
+      >
+        <IconInfo size={18} />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="absolute left-0 right-0 top-full z-20 mt-1 block rounded-xl bg-ink p-3 text-sm leading-relaxed text-paper shadow-sheet"
+        >
+          {children}
+        </span>
+      )}
+    </span>
+  )
+}
+
+const MAX_RESULTS = 60
+
+/**
+ * Pilih kategori produk Shopee dengan mengetik: nama kategori, sub kategori, atau jenis produk (mis. "sabun").
+ * Tiap pilihan menampilkan biaya admin dan XTRA-nya.
+ */
+export function CategoryCombobox({
+  value,
+  onChange,
+  ariaLabel,
+  discount = 0,
+  large = false,
+  seller = 'non_mall',
+}: {
+  value: string | null
+  onChange: (key: string | null) => void
+  ariaLabel: string
+  /** Jenis penjual toko: menentukan biaya admin yang ditampilkan. */
+  seller?: SellerType
+  /** Selisih tarif XTRA toko (pecahan), supaya persen XTRA di daftar sama dengan yang dihitung. */
+  discount?: number
+  large?: boolean
+}) {
+  const cat = findShopeeCategory(value)
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const listId = useId()
+  const listRef = useRef<HTMLUListElement>(null)
+  const results = useMemo(() => searchShopeeCategories(query), [query])
+  const shown = results.slice(0, MAX_RESULTS)
+
+  const choose = (c: ShopeeCategory) => {
+    onChange(c.key)
+    setOpen(false)
+    setQuery('')
+  }
+  const move = (to: number) => {
+    const next = Math.max(0, Math.min(shown.length - 1, to))
+    setActive(next)
+    listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' })
+  }
+  const xtraPct = (c: ShopeeCategory) => decimal(xtraRateOf(c, large, discount).rate * 100)
+
+  return (
+    <div className="relative">
+      <div className="relative">
+        <IconSearch size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+        <input
+          type="text"
+          role="combobox"
+          aria-label={ariaLabel}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && shown[active] ? `${listId}-${active}` : undefined}
+          autoComplete="off"
+          value={open ? query : cat ? shopeeCategoryLabel(cat) : ''}
+          title={cat && !open ? `${cat.group} › ${shopeeCategoryLabel(cat, 500)}` : undefined}
+          placeholder={open ? 'Ketik, mis. sabun, serum, kaos…' : 'Belum dipilih: cari kategori produk'}
+          onFocus={() => {
+            setOpen(true)
+            setQuery('')
+            setActive(0)
+          }}
+          onBlur={() => setOpen(false)}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setOpen(true)
+            setActive(0)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              if (!open) setOpen(true)
+              else move(active + 1)
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              move(active - 1)
+            } else if (e.key === 'Enter' && open && shown[active]) {
+              e.preventDefault()
+              choose(shown[active])
+              ;(e.target as HTMLInputElement).blur()
+            } else if (e.key === 'Escape') {
+              setOpen(false)
+              ;(e.target as HTMLInputElement).blur()
+            }
+          }}
+          className={`${inputClass} truncate pl-10 ${cat && !open ? 'pr-11' : ''}`}
+        />
+        {cat && !open && (
+          <button
+            type="button"
+            aria-label={`Hapus kategori ${cat.sub}`}
+            onClick={() => onChange(null)}
+            className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 hover:text-loss"
+          >
+            <IconX size={18} />
+          </button>
+        )}
+      </div>
+      {open && (
+        <ul
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label={ariaLabel}
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-xl bg-paper py-1 shadow-sheet ring-1 ring-line"
+        >
+          {shown.length === 0 ? (
+            <li className="px-4 py-3 text-ink-3">Tidak ada kategori yang cocok. Coba kata lain.</li>
+          ) : (
+            shown.map((c, i) => {
+              const hit = matchingType(c, query)
+              return (
+                <li
+                  key={c.key}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  // mousedown, bukan click: supaya terpilih sebelum kotak ketik kehilangan fokus.
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    choose(c)
+                  }}
+                  onMouseEnter={() => setActive(i)}
+                  className={`cursor-pointer px-4 py-2 ${i === active ? 'bg-tint' : ''} ${c.key === cat?.key ? 'font-semibold' : ''}`}
+                >
+                  <span className="block">{shopeeCategoryLabel(c)}</span>
+                  <span className="block text-sm text-ink-3">
+                    {c.group}
+                    {hit && <> · {hit}</>} · admin <span className="num">{decimal(adminPctOf(c, seller))}%</span> · XTRA{' '}
+                    <span className="num">{xtraPct(c)}%</span>
+                  </span>
+                </li>
+              )
+            })
+          )}
+          {results.length > MAX_RESULTS && (
+            <li className="px-4 py-2 text-sm text-ink-3">
+              {results.length - MAX_RESULTS} kategori lagi. Ketik lebih spesifik untuk mempersempit.
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Ikut Gratis Ongkir XTRA + ukuran khusus. Persennya mengikuti kategori produk (`value.category`). */
+export function XtraPicker({
+  value,
+  onChange,
+  name,
+  discount = 0,
+  seller = 'non_mall',
+}: {
+  value: XtraChoice
+  onChange: (next: XtraChoice) => void
+  /** Nama produk untuk label aksesibilitas (Grup iklan: satu pemilih per baris). */
+  name?: string
+  /** Selisih tarif toko dari tabel Shopee (pecahan, Akun → Pengaturan hitungan). */
+  discount?: number
+  seller?: SellerType
+}) {
+  const cat = findShopeeCategory(value.category)
+  const rate = xtraRateOf(cat, value.large, discount)
+  const tablePct = xtraRateOf(cat, value.large).rate * 100
+  const pctOf = (large: boolean) => decimal(xtraRateOf(cat, large, discount).rate * 100)
+  const suffix = name ? ` ${name}` : ''
+  const usesDefault = !cat || cat.xtraPct === null
+  return (
+    <div className="space-y-1">
+      <div className="relative flex items-center gap-1">
+        <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-control px-3 transition-colors hover:border-ink">
+          <input
+            type="checkbox"
+            checked={value.on}
+            onChange={(e) => onChange({ ...value, on: e.target.checked })}
+            className="h-5 w-5"
+            aria-label={name ? `Ikut Gratis Ongkir XTRA${suffix}` : undefined}
+          />
+          <span>
+            Ikut Gratis Ongkir XTRA{' '}
+            {value.on && <span className="num text-ink-3">({pctOf(value.large)}%)</span>}
+          </span>
+        </label>
+        <InfoTip label={`Tentang biaya Gratis Ongkir XTRA${suffix}`}>
+          {usesDefault && (
+            <>
+              {cat ? 'Kategori ini tidak ada di tabel XTRA Shopee' : 'Kategori produk belum dipilih'}: dihitung seperti
+              Perawatan & Kecantikan (tabel {decimal(DEFAULT_XTRA_PCT)}%).{' '}
+            </>
+          )}
+          {discount > 0 && (
+            <>
+              Tabel Shopee {decimal(tablePct)}% − {decimal(discount * 100)} poin selisih tarif tokomu (Akun → Pengaturan
+              hitungan).{' '}
+            </>
+          )}
+          {xtraRateText(rate)}. Sesuai {XTRA_RATES_LABEL}.
+          {seller === 'mall' && (
+            <>
+              {' '}
+              Shopee Mall sampai 31 Des 2026 masih tarif lama (umumnya 3 poin lebih rendah, maks Rp40.000 per barang).
+            </>
+          )}
+        </InfoTip>
+      </div>
+      {value.on && (
+        <div className="relative flex items-center gap-1">
+          <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 px-3">
+            <input
+              type="checkbox"
+              checked={value.large}
+              onChange={(e) => onChange({ ...value, large: e.target.checked })}
+              className="h-5 w-5"
+              aria-label={name ? `Produk ukuran khusus${suffix}` : undefined}
+            />
+            <span>
+              Produk ukuran khusus <span className="num text-ink-3">({pctOf(true)}%)</span>
+            </span>
+          </label>
+          <InfoTip label={`Apa itu produk ukuran khusus${suffix}`}>
+            Berat 5 kg atau lebih, atau panjang/lebar/tinggi 60 cm atau lebih, atau volume 20.000 cm³ atau lebih.
+            Biaya XTRA-nya lebih tinggi, maks Rp80.000 per barang.
+          </InfoTip>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Keterangan sumber biaya admin dari kategori produk Shopee. */
+export const adminSourceText = (seller: SellerType) =>
+  `Sesuai ${adminRatesLabel(seller)} (jenis penjual diatur di Akun → Pengaturan hitungan).`

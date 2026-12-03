@@ -1,14 +1,16 @@
-// Pengaturan hitungan per toko (halaman Akun): target untung dan nasib barang retur.
+// Pengaturan hitungan per toko (halaman Akun): target untung, nasib barang retur, selisih tarif XTRA.
 import { useEffect, useState } from 'react'
-import { Alert, Button, Card, ErrorBox, Spinner } from '../components/ui'
+import { Alert, Button, Card, ErrorBox, Spinner, inputClass } from '../components/ui'
 import { fetchStoreSettings, saveStoreSettings } from '../lib/api'
 import {
   DEFAULT_SETTINGS,
+  MAX_XTRA_DISCOUNT_PCT,
   resolveSettings,
   settingsToPercent,
   validateSettings,
   type SettingsPercent,
 } from '../lib/storeSettings'
+import { SELLER_TYPE_LABEL, type SellerType } from '../lib/shopeeCategories'
 import { DecimalInput, Field } from './simShared'
 
 const DEFAULT_PERCENT = settingsToPercent(DEFAULT_SETTINGS)
@@ -31,6 +33,10 @@ export function StoreSettingsCard({
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  // Kolom selisih XTRA sudah ada di database (SQL 20261201010000); belum ada → hanya dikirim kalau bukan 0.
+  const [xtraColumn, setXtraColumn] = useState(false)
+  // Kolom jenis penjual (SQL 20261201020000); sama seperti selisih XTRA.
+  const [sellerColumn, setSellerColumn] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -41,6 +47,8 @@ export function StoreSettingsCard({
       .then((row) => {
         if (cancelled) return
         const v = settingsToPercent(resolveSettings(row))
+        setXtraColumn(Boolean(row && 'xtra_discount_pct' in row))
+        setSellerColumn(Boolean(row && 'seller_type' in row))
         setValues(v)
         setSaved(v)
       })
@@ -62,7 +70,9 @@ export function StoreSettingsCard({
     if (problem) return
     setBusy(true)
     try {
-      await saveStoreSettings(storeId, next)
+      await saveStoreSettings(storeId, next, { xtraDiscount: xtraColumn, sellerType: sellerColumn })
+      if (next.xtraDiscountPct !== 0) setXtraColumn(true)
+      if (next.sellerType !== 'non_mall') setSellerColumn(true)
       setValues(next)
       setSaved(next)
       setDone(true)
@@ -92,6 +102,24 @@ export function StoreSettingsCard({
             </div>
           )}
           <div className="space-y-5">
+            <Field
+              label="Jenis penjual"
+              hint="Menentukan tabel biaya admin per kategori produk di Simulasi Harga dan halaman Iklan. Shopee Mall juga kena Biaya Pembayaran 1,8% (maks Rp50.000 per barang)."
+            >
+              <select
+                value={values.sellerType}
+                onChange={(e) => set({ sellerType: e.target.value as SellerType })}
+                aria-label="Jenis penjual"
+                disabled={readOnly}
+                className={inputClass}
+              >
+                {(Object.keys(SELLER_TYPE_LABEL) as SellerType[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SELLER_TYPE_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field
               label="Target untung setelah iklan"
               hint="Dari harga jual, setelah dikurangi potongan Shopee, modal, dan biaya iklan. Dipakai untuk saran target ROAS (Simulasi Harga) dan label Hero/Aman/Takedown di halaman Iklan. Bawaan 5%."
@@ -125,6 +153,18 @@ export function StoreSettingsCard({
                 onCommit={(v) => set({ returnRecoveryPct: v ?? DEFAULT_PERCENT.returnRecoveryPct })}
                 ariaLabel="Barang retur yang bisa dijual lagi (persen)"
                 suffix="%"
+                disabled={readOnly}
+              />
+            </Field>
+            <Field
+              label="Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee"
+              hint={`Dalam poin persen. Cek satu pesanan: Seller Centre → Pesanan Saya → Periksa Rincian → Informasi Pembayaran, lalu bandingkan Biaya Gratis Ongkir XTRA dengan harga produknya. Contoh: tabel Shopee Perawatan Tubuh 9%, di pesananmu 7,5% → isi 1,5. Berlaku untuk semua kategori XTRA di Simulasi Harga dan halaman Iklan. Bawaan 0 (sama dengan tabel), maks ${MAX_XTRA_DISCOUNT_PCT}.`}
+            >
+              <DecimalInput
+                value={values.xtraDiscountPct}
+                onCommit={(v) => set({ xtraDiscountPct: v ?? DEFAULT_PERCENT.xtraDiscountPct })}
+                ariaLabel="Selisih tarif Gratis Ongkir XTRA (poin persen)"
+                suffix="poin"
                 disabled={readOnly}
               />
             </Field>

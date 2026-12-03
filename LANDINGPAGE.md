@@ -65,7 +65,7 @@ membacanya.
 | Status **Angka final** vs **Belum lengkap** (apa yang kurang disebut jelas) | PANDUAN bagian 7 |
 | Simulasi harga sebelum jualan: harga minimum, target ROAS yang diisi di Shopee | PANDUAN bagian 9 |
 | Data pembeli (nama, alamat, HP, resi) tidak pernah dibaca atau disimpan | README bagian 6 |
-| **Persen admin diisi per toko dan per kategori** (tidak ada tabel tarif bawaan yang bisa basi) | PANDUAN, "Kategori biaya admin" |
+| **Biaya admin & Gratis Ongkir XTRA per kategori produk Shopee**: cari kategori atau jenis produk (mis. "sabun"), persennya terisi dari tabel Shopee; tarif khusus toko (mis. insentif UMK) bisa diatur sendiri | PANDUAN, "Kategori produk: biaya admin & XTRA" |
 | Target untung (bawaan 5% setelah iklan, 20% sebelum iklan) dan nasib barang retur **bisa diatur per toko** | PANDUAN, Akun → Pengaturan hitungan |
 | Pengingat bulanan kalau rekap bulan lalu belum lengkap | PANDUAN bagian 2 |
 
@@ -237,7 +237,7 @@ Jawaban pendek, pakai kata-kata di PANDUAN. Pertanyaan yang pasti muncul:
 6. `Bisa untuk Tokopedia / TikTok Shop?` → Saat ini hanya Shopee.
 7. `Setelah uji coba atau langganan habis?` → Tidak ada tagihan otomatis; kamu cukup tidak memperpanjang. `[ISI berapa lama data disimpan]`. Setelah langganan habis, data tetap tersimpan dan hanya bisa dilihat (mode baca saja); perpanjang lewat admin. **[Pasti]**
 8. `Salah upload ke toko lain?` → cukup satu kalimat, kontak admin untuk dihapus.
-9. `Persen admin tokonya berapa?` → Berbeda tiap kategori dan bisa berubah; kamu isi sekali dari Seller Centre, tidak ada tarif bawaan yang bisa salah.
+9. `Persen admin tokonya berapa?` → Berbeda tiap kategori produk. Di aplikasi kamu cukup pilih kategori (atau ketik jenis produknya, mis. "sabun"); biaya admin dan XTRA terisi dari tabel Shopee. Tarif tokomu beda (mis. insentif UMK, Shopee Mall)? Bisa diisi sendiri.
 10. `Barang retur dihitung rugi?` → Bawaannya barang retur kembali ke stok; bisa diatur kalau returmu biasanya rusak.
 11. `Kenapa langganan, bukan sekali bayar?` → Data tokomu disimpan di server dan dicadangkan tiap hari, dan kalau Shopee mengganti format file, aplikasi diperbarui oleh pengelola. Biaya itu berjalan tiap bulan. **[Pasti]** (README bagian 7 dan 8, OPERASI)
 
@@ -266,22 +266,25 @@ browser, tanpa server, tanpa menyimpan apa pun.
 | Input | Bawaan | Catatan |
 |---|---|---|
 | Modal per unit (HPP) | Rp30.000 | tombol cepat ±1.000, boleh ketik |
-| Harga jual | Rp45.000 | |
+| Harga jual | Rp48.000 | |
 | ROAS di laporan Shopee | 6,0 | slider 1–15, boleh ketik |
 
 Input keempat, tersembunyi di "atur potongan Shopee": **% admin** (bawaan 8,25%). Potongan lain
-tetap: Gratis Ongkir XTRA 4%, biaya proses Rp1.250, packaging Rp0, target untung 5% setelah iklan.
-**Penting:** persen admin Shopee berbeda tiap kategori dan bisa berubah, dan aplikasi sengaja tidak
-punya tabel tarif; tiap toko mengisi sendiri dari Seller Centre. Jadi di simulator tulis 8,25% sebagai
-**contoh** (`Contoh: admin 8,25%, di aplikasi kamu isi sesuai kategori tokomu`), jangan sebagai tarif
-Shopee. Target 5% juga bawaan yang bisa diubah per toko.
+tetap: Gratis Ongkir XTRA 9% (maks Rp60.000 per barang), biaya proses Rp1.250, packaging Rp0, target untung
+5% setelah iklan. XTRA 9% = tarif Shopee mulai 1 Des 2026 untuk Perawatan & Kecantikan, sama dengan bawaan
+aplikasi kalau kategori XTRA belum dipilih (tarif lama 4% sudah tidak berlaku). Tulis juga sebagai **contoh**:
+`Contoh: XTRA 9%, di aplikasi kamu pilih kategori produknya`.
+**Penting:** persen admin Shopee berbeda tiap kategori (8,25% = Perawatan & Kecantikan untuk penjual
+Non-Star/Star). Aplikasi punya tabel per kategori, tapi simulator landing page tidak. Jadi tulis 8,25% sebagai
+**contoh** (`Contoh: admin 8,25%, di aplikasi kamu pilih kategori produknya`), jangan sebagai tarif semua
+produk. Target 5% juga bawaan yang bisa diubah per toko.
 
 **Rumus (jangan diubah tanpa mengubah aplikasi):**
 
 ```js
 function hitung({ hpp, harga, roas }) {
-  const ADMIN = 0.0825, XTRA = 0.04, PROSES = 1250, TARGET = 0.05;
-  const penghasilan = harga - ADMIN * harga - XTRA * harga - PROSES;
+  const ADMIN = 0.0825, XTRA = 0.09, XTRA_MAKS = 60000, PROSES = 1250, TARGET = 0.05;
+  const penghasilan = harga - ADMIN * harga - Math.min(XTRA * harga, XTRA_MAKS) - PROSES;
   const untung = penghasilan - hpp;                 // per order, sebelum iklan
   const margin = untung / harga;
   const balikModal = untung > 0 ? harga / untung : null;            // ROAS balik modal
@@ -292,35 +295,38 @@ function hitung({ hpp, harga, roas }) {
 }
 ```
 
-Pembulatan: tampilkan rupiah bulat, ROAS 2 desimal dengan koma (`7,52`). Kalau `target` null
+Pembulatan: tampilkan rupiah bulat, ROAS 2 desimal dengan koma (`7,91`). Kalau `target` null
 atau > 50, tulis `tidak mungkin, untung per barang terlalu tipis` (sama dengan aplikasi).
 
 **Hasil (kalimat dulu, angka sesudahnya, ikuti prinsip "jawaban dulu"):**
 
-- Kalimat besar yang berubah live: `Iklan ini rugi Rp762 per order.` / `Iklan ini untung tipis
-  Rp738 per order.` / `Iklan ini aman: untung Rp… per order.`
+- Kalimat besar yang berubah live: `Iklan ini rugi Rp1.130 per order.` / `Iklan ini untung tipis
+  Rp470 per order.` / `Iklan ini aman: untung Rp… per order.`
 - Stiker verdict (pop saat verdict berganti, bukan tiap ketikan):
   - ROAS < balik modal → **TAKEDOWN** (koral, putih)
   - balik modal ≤ ROAS < target → **ROAS TERLALU KECIL** (kuning, cokelat)
   - ROAS ≥ target → **AMAN** (lime, biru tua)
-- Tiga baris di bawahnya: `Untung per order sebelum iklan`, `Iklan baru balik modal di ROAS 5,46`,
-  `Isi target ROAS 7,52 di Shopee`.
+- Tiga baris di bawahnya: `Untung per order sebelum iklan`, `Iklan baru balik modal di ROAS 5,67`,
+  `Isi target ROAS 7,91 di Shopee`.
 - Penghitung angka animasi 250 ms saat nilai berubah (bukan loop).
 
 **Angka bawaan dijamin dramatis tapi benar** (sudah diverifikasi dengan rumus):
 
 | Skenario | HPP | Harga | ROAS | Hasil |
 |---|---|---|---|---|
-| Tombol cepat "ROAS kelihatan bagus" | 30.000 | 45.000 | 6,0 | untung 8.238/order, balik modal ROAS 5,46, target 7,52 → **ROAS terlalu kecil**, untung iklan tipis Rp738/order |
-| "Iklan yang bocor" | 30.000 | 45.000 | 5,0 | **TAKEDOWN**, rugi Rp762/order |
-| "Harga dinaikkan" | 30.000 | 59.000 | 6,0 | untung 20.523/order, balik modal 2,87, target 3,36 → **AMAN** |
+| Tombol cepat "ROAS kelihatan bagus" | 30.000 | 48.000 | 6,0 | untung 8.470/order, balik modal ROAS 5,67, target 7,91 → **ROAS terlalu kecil**, untung iklan tipis Rp470/order |
+| "Iklan yang bocor" | 30.000 | 48.000 | 5,0 | **TAKEDOWN**, rugi Rp1.130/order |
+| "Harga dinaikkan" | 30.000 | 59.000 | 6,0 | untung 17.573/order, balik modal 3,36, target 4,03 → **AMAN** |
+
+Angka di atas memakai XTRA 9% (sejak 1 Des 2026). Dengan XTRA 4% lama, harga Rp45.000 masih "ROAS terlalu
+kecil"; dengan 9% harga itu sudah TAKEDOWN di ROAS 6, jadi harga bawaan dinaikkan ke Rp48.000.
 
 Tombol cepat ini membuat orang paham dalam 10 detik tanpa mengetik apa pun.
 
 **CTA kontekstual (di bawah hasil):** tombol `Cek semua produk tokomu` yang membuka WhatsApp dengan
 pesan terisi dari angka yang diketik pengunjung:
 
-> Halo, saya coba simulasi di HitungCuan: modal Rp30.000, harga Rp45.000, ROAS Shopee 6,0 →
+> Halo, saya coba simulasi di HitungCuan: modal Rp30.000, harga Rp48.000, ROAS Shopee 6,0 →
 > hasilnya "ROAS terlalu kecil". Saya mau coba HitungCuan untuk toko saya.
 
 Ini membuat chat masuk sudah hangat dan memberi tahu admin masalah calon pelanggan. Angka hanya

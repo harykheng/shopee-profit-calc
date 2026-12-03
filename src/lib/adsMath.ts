@@ -3,6 +3,7 @@
 import type { AdRow } from './parsers/ads'
 import type { AdSource, StatusGroup } from './shopeeColumns'
 import { ADS_CSV } from './shopeeColumns'
+import { addMonths, monthEnd } from './format'
 
 /** Target untung bersih setelah iklan (5% dari harga jual). Bawaan; tiap toko boleh mengubahnya (store_settings). */
 export const ADS_TARGET_PROFIT = 0.05
@@ -30,6 +31,22 @@ export const MAX_TARGET_ROAS = 50
 export const NO_SALE_SPEND_LIMIT = 10_000
 
 export type AdVerdict = 'takedown' | 'kurang' | 'hero' | 'aman' | 'belum_cukup' | 'hpp_kosong'
+
+/** Label halaman Iklan (dan bagian Iklan di file rekap .md). Cek cepat memakai label sendiri (adsQuickExport). */
+export const AD_VERDICT_LABEL: Record<AdVerdict, string> = {
+  takedown: 'Takedown',
+  kurang: 'ROAS terlalu kecil',
+  hpp_kosong: 'HPP belum diisi',
+  hero: 'Hero',
+  aman: 'Aman',
+  belum_cukup: 'Data belum cukup',
+}
+
+/** Target ROAS dibulatkan ke atas 1 angka desimal (lebih aman untuk diisi di Shopee), mis. 11.53 → 11.6. */
+export const roundUpRoas = (v: number) => Math.ceil(v * 10 - 1e-9) / 10
+
+/** Urutan label di halaman Iklan: yang perlu tindakan dulu. */
+export const AD_VERDICT_ORDER: AdVerdict[] = ['takedown', 'kurang', 'hpp_kosong', 'hero', 'aman', 'belum_cukup']
 
 export interface AdReportRows {
   source: AdSource
@@ -549,9 +566,53 @@ export function fullMonthOf(periodStart: string, periodEnd: string): string | nu
   return Number(periodEnd.slice(8, 10)) === last ? periodStart : null
 }
 
+/** Periode iklan gabungan dari data iklan 1 bulan penuh di bulan `from`..`to` (YYYY-MM-01). */
+export interface FullMonthAdsPeriod<R> {
+  key: string
+  start: string
+  end: string
+  reports: R[]
+  /** Diisi kalau lebih dari 1 bulan (analisis juga dihitung per bulan). */
+  months?: string[]
+  /** Bulan di rentang yang belum punya data iklan 1 bulan penuh. */
+  missingMonths: string[]
+}
+
+/**
+ * Data iklan 1 bulan penuh untuk bulan `from`..`to`, digabung seperti "Gabungkan beberapa bulan" di halaman Iklan
+ * (bulan tanpa data iklan tidak ikut, disebut di `missingMonths`). null = tidak ada sama sekali.
+ */
+export function fullMonthAdsPeriod<R extends { period_start: string; period_end: string }>(
+  reports: R[],
+  from: string,
+  to: string,
+): FullMonthAdsPeriod<R> | null {
+  const inRange = reports.filter((r) => {
+    const m = fullMonthOf(r.period_start, r.period_end)
+    return m !== null && m >= from && m <= to
+  })
+  if (inRange.length === 0) return null
+  const months = [...new Set(inRange.map((r) => r.period_start))].sort()
+  const missingMonths: string[] = []
+  for (let m = from; m <= to; m = addMonths(m, 1)) if (!months.includes(m)) missingMonths.push(m)
+  const start = months[0]
+  const end = monthEnd(months[months.length - 1])
+  return {
+    key: months.length > 1 ? `gabungan|${start}|${end}` : `${start}|${end}`,
+    start,
+    end,
+    reports: inRange,
+    months: months.length > 1 ? months : undefined,
+    missingMonths,
+  }
+}
+
 // --- Simulasi harga (sebelum jualan / ganti harga) ---------------------------------
 
-/** Potongan Gratis Ongkir XTRA kalau ikut program (persen dari harga jual). */
+/**
+ * Tarif XTRA lama (4%, sebelum tarif per kategori 1 Des 2026). Hanya dipakai kalau `xtraRate` tidak
+ * diberikan; halaman aplikasi selalu memberi `xtraRate` dari src/lib/shopeeCategories.ts.
+ */
 export const XTRA_FEE_RATE = 0.04
 
 export interface PriceSimInput {
@@ -563,6 +624,14 @@ export interface PriceSimInput {
   adminRate: number
   /** Ikut Gratis Ongkir XTRA. */
   xtra: boolean
+  /** Persen XTRA (pecahan) sesuai kategori produk; kosong = XTRA_FEE_RATE. */
+  xtraRate?: number
+  /** Batas biaya XTRA per barang (Rp); kosong/null = tanpa batas. */
+  xtraCap?: number | null
+  /** Biaya Pembayaran Shopee Mall (pecahan, 1,8% → 0.018); kosong = 0 (bukan Mall). */
+  paymentRate?: number
+  /** Batas Biaya Pembayaran per barang (Rp); null = tanpa batas. */
+  paymentCap?: number | null
   /** Biaya proses pesanan per order (Rp, flat). */
   processFee: number
   /** Packaging per order (Rp). */
@@ -584,6 +653,8 @@ export interface SuggestedPrice {
 export interface PriceSimResult {
   adminFee: number
   xtraFee: number
+  /** Biaya Pembayaran Shopee Mall (0 kalau bukan Mall). */
+  paymentFee: number
   processFee: number
   /** Total potongan Shopee per order. */
   totalFee: number
@@ -620,23 +691,42 @@ export function roundUpToThousand(value: number): number {
 export function simulatePrice(input: PriceSimInput): PriceSimResult {
   const { hpp, price, adminRate, xtra, processFee, packaging, realisticRoas, actualRoas } = input
   const targets = input.targets ?? DEFAULT_TARGETS
-  const xtraRate = xtra ? XTRA_FEE_RATE : 0
+  // Potongan persen yang punya batas per barang: XTRA dan Biaya Pembayaran Mall.
+  const capped: { rate: number; cap: number | null }[] = [
+    { rate: xtra ? (input.xtraRate ?? XTRA_FEE_RATE) : 0, cap: xtra && input.xtraCap != null ? input.xtraCap : null },
+    { rate: input.paymentRate ?? 0, cap: input.paymentCap ?? null },
+  ]
+  const feeAt = (c: { rate: number; cap: number | null }, p: number) => (c.cap !== null ? Math.min(p * c.rate, c.cap) : p * c.rate)
   const adminFee = price * adminRate
-  const xtraFee = price * xtraRate
-  const totalFee = adminFee + xtraFee + processFee
+  const xtraFee = feeAt(capped[0], price)
+  const paymentFee = feeAt(capped[1], price)
+  const totalFee = adminFee + xtraFee + paymentFee + processFee
   const income = price - totalFee
   const profit = income - hpp - packaging
   const margin = price > 0 ? profit / price : 0
   const profitable = profit > 0
 
   // Harga = biaya tetap ÷ (1 − potongan % − porsi lain). Penyebut ≤ 0 → tidak mungkin.
+  // Potongan yang punya batas (XTRA, Biaya Pembayaran Mall) jadi biaya tetap setelah harga melewati
+  // titik batasnya (batas ÷ persen). Dihitung per rentang harga di antara titik-titik itu, dari yang
+  // termurah; untung (harga − potongan − biaya) naik terus setelah pertama kali positif, jadi jawaban
+  // pertama yang jatuh di rentangnya adalah harga terendah.
   const fixedCost = hpp + processFee + packaging
-  const pctLeft = 1 - adminRate - xtraRate
+  const limits = capped
+    .filter((c) => c.cap !== null && c.rate > 0)
+    .map((c) => (c.cap as number) / c.rate)
+    .sort((x, y) => x - y)
+  const edges = [0, ...limits, Infinity]
   const priceFor = (share: number): SuggestedPrice | null => {
-    const denom = pctLeft - share
-    if (denom <= 0) return null
-    const exact = fixedCost / denom
-    return { exact, rounded: roundUpToThousand(exact) }
+    for (let k = 0; k < edges.length - 1; k++) {
+      const atCap = (c: { rate: number; cap: number | null }) =>
+        c.cap !== null && c.rate > 0 && (c.cap as number) / c.rate <= edges[k]
+      const pctLeft = 1 - adminRate - share - capped.reduce((t, c) => t + (atCap(c) ? 0 : c.rate), 0)
+      if (pctLeft <= 0) continue
+      const exact = (fixedCost + capped.reduce((t, c) => t + (atCap(c) ? (c.cap as number) : 0), 0)) / pctLeft
+      if (exact >= edges[k] && exact <= edges[k + 1]) return { exact, rounded: roundUpToThousand(exact) }
+    }
+    return null
   }
   const adShare = realisticRoas > 0 ? 1 / realisticRoas : Infinity
 
@@ -644,6 +734,7 @@ export function simulatePrice(input: PriceSimInput): PriceSimResult {
   return {
     adminFee,
     xtraFee,
+    paymentFee,
     processFee,
     totalFee,
     income,
@@ -666,6 +757,9 @@ export interface AdGroupRowInput {
   price: number
   adminRate: number
   xtra: boolean
+  /** Persen & batas XTRA sesuai kategori; lihat PriceSimInput. */
+  xtraRate?: number
+  xtraCap?: number | null
   /** Perkiraan terjual per bulan; null = belum diketahui (mis. produk baru). */
   qty: number | null
 }
@@ -714,6 +808,9 @@ export function simulateAdGroup(input: {
   rows: AdGroupRowInput[]
   processFee: number
   packaging: number
+  /** Biaya Pembayaran Shopee Mall untuk semua produk di grup (lihat PriceSimInput). */
+  paymentRate?: number
+  paymentCap?: number | null
   /** Target untung toko; kosong = bawaan. */
   targets?: Targets
 }): AdGroupResult {
@@ -726,6 +823,10 @@ export function simulateAdGroup(input: {
       price: r.price,
       adminRate: r.adminRate,
       xtra: r.xtra,
+      xtraRate: r.xtraRate,
+      xtraCap: r.xtraCap,
+      paymentRate: input.paymentRate,
+      paymentCap: input.paymentCap,
       processFee: input.processFee,
       packaging: input.packaging,
       realisticRoas: 1,

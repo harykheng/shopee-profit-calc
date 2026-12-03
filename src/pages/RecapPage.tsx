@@ -4,7 +4,6 @@ import { Alert, Button, ButtonLink, ErrorBox, FitLine, Kicker, Modal, NotaTotal,
 import { IconAlertCircle, IconArrowRight, IconCheck, IconChevronDown, IconDownload, IconInfo } from '../components/icons'
 import {
   countItemsWithoutCreatedAt,
-  fetchAdReports,
   fetchCreatedItems,
   fetchEarlierOrdersCompleted,
   fetchIncomeDays,
@@ -43,12 +42,11 @@ import {
   type RecapInsight,
 } from '../lib/recapMath'
 import { resolveSettings } from '../lib/storeSettings'
-import { buildRecapExport, recapExportFileName, recapSummary } from '../lib/recapExport'
+import { buildRecapExport, recapExportFileName, recapSummary, type RecapAdsExport } from '../lib/recapExport'
 import { downloadText } from '../components/download'
 import { navigate } from '../lib/router'
 import { wibToday } from '../lib/subscription'
-import { fullMonthOf } from '../lib/adsMath'
-import { loadAdsAnalysis, type Period as AdsPeriod } from '../lib/adsLoad'
+import { loadMonthsAds } from '../lib/adsLoad'
 import { useCountUp } from '../components/motion'
 import { OnboardingFinished, OnboardingGuide, type OnboardingState } from '../components/Onboarding'
 import type {
@@ -115,6 +113,7 @@ export function RecapPage({
     requestAnimationFrame(() => document.getElementById('rincian')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
   const [recalcMonth, setRecalcMonth] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   const [recalcResult, setRecalcResult] = useState<string | null>(null)
 
   const end = multi ? to : from
@@ -239,22 +238,60 @@ export function RecapPage({
           <Button
             variant="secondary"
             className="sm:ml-auto"
-            onClick={() =>
-              downloadText(
-                recapExportFileName(storeName, from, end),
-                buildRecapExport({
-                  storeName,
-                  createdAt: new Date().toISOString(),
-                  months: data.months,
-                  products: data.products,
-                  breakdown: data.breakdown,
-                  statuses: data.months.map((m) => ({ month: m.month, status: monthStatus(m, data.reconciliation) })),
-                }),
-              )
-            }
+            disabled={exporting}
+            onClick={async () => {
+              if (!storeId) return
+              setExporting(true)
+              try {
+                // Iklan dimuat saat tombol ditekan (bisa beberapa bulan). Gagal: file tetap dibuat, bagian Iklan memberi tahu.
+                const ads: RecapAdsExport = await loadMonthsAds(storeId, from, end)
+                  .then((r): RecapAdsExport =>
+                    r.kind === 'none'
+                      ? r
+                      : {
+                          kind: 'ok',
+                          months: r.period.months ?? [r.period.start],
+                          missingMonths: r.period.missingMonths,
+                          analysis: r.loaded.analysis,
+                          targets: r.loaded.targets,
+                          hasOrders: r.loaded.hasOrders,
+                          perMonth: r.loaded.perMonth,
+                          candidates: r.loaded.candidates,
+                        },
+                  )
+                  .catch((): RecapAdsExport => ({ kind: 'error' }))
+                const ordersData = orders && !('error' in orders) ? orders : null
+                const sold = data.months.reduce((n, m) => n + Number(m.total_qty), 0)
+                const today = wibToday()
+                downloadText(
+                  recapExportFileName(storeName, from, end),
+                  buildRecapExport({
+                    storeName,
+                    createdAt: new Date().toISOString(),
+                    months: data.months,
+                    products: data.products,
+                    breakdown: data.breakdown,
+                    statuses: data.months.map((m) => ({ month: m.month, status: monthStatus(m, data.reconciliation) })),
+                    returnWindows: data.months.flatMap((m) => {
+                      const w = returnWindow(data.returnWindow.filter((i) => i.month === m.month), today)
+                      return w ? [{ month: m.month, window: w }] : []
+                    }),
+                    ads,
+                    orders: ordersData && {
+                      groups: ordersData.groups,
+                      estimate: ordersData.estimate,
+                      flow: buildFlow(ordersData, sold, end),
+                      withoutCreatedAt: ordersData.withoutCreatedAt,
+                    },
+                  }),
+                )
+              } finally {
+                setExporting(false)
+              }
+            }}
           >
             <IconDownload size={18} />
-            Download rekap (.md)
+            {exporting ? 'Menyiapkan file…' : 'Download rekap (.md)'}
           </Button>
         )}
       </div>
@@ -984,15 +1021,9 @@ function AdsChapter({ storeId, month }: { storeId: number; month: string }) {
     let cancelled = false
     setState({ kind: 'loading' })
     ;(async () => {
-      const reports = (await fetchAdReports(storeId)).filter((r) => fullMonthOf(r.period_start, r.period_end) === month)
-      if (reports.length === 0) return { kind: 'none' } as const
-      const period: AdsPeriod = {
-        key: `${reports[0].period_start}|${reports[0].period_end}`,
-        start: reports[0].period_start,
-        end: reports[0].period_end,
-        reports,
-      }
-      const { analysis } = await loadAdsAnalysis(storeId, period)
+      const ads = await loadMonthsAds(storeId, month, month)
+      if (ads.kind === 'none') return { kind: 'none' } as const
+      const { analysis } = ads.loaded
       const takedown = analysis.products.filter((p) => p.verdict === 'takedown')
       return {
         kind: 'ok',

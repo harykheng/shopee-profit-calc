@@ -4,12 +4,26 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Card, ErrorBox, inputClass } from '../components/ui'
 import { IconAlertCircle, IconPlus, IconSearch } from '../components/icons'
 import { RupiahInput } from '../components/pickers'
-import { XTRA_FEE_RATE, profitAtRoas, simulateAdGroup, type Targets } from '../lib/adsMath'
+import { profitAtRoas, simulateAdGroup, type Targets } from '../lib/adsMath'
 import { fetchItemsCreatedBetween, fetchLastSalePrice, fetchLatestOrderDate } from '../lib/api'
 import { formatMonth, formatNumber, formatPercent, formatRupiah, monthEnd, wibDay } from '../lib/format'
 import { effectiveAdminPct } from '../lib/feeCategories'
+import { adminPctOf, findShopeeCategory, paymentRateOf, type SellerType } from '../lib/shopeeCategories'
 import type { FeeCategory, Product } from '../lib/types'
-import { DEFAULTS, DecimalInput, Field, Result, TOO_THIN, decimal, formatRoas, roundUp2 } from './simShared'
+import {
+  DEFAULTS,
+  DecimalInput,
+  Field,
+  Result,
+  TOO_THIN,
+  CategoryCombobox,
+  XtraPicker,
+  decimal,
+  formatRoas,
+  roundUp2,
+  xtraInputs,
+  type XtraChoice,
+} from './simShared'
 import { TrialSimBlocked, TrialSimNotice, useTrialSimulation, type SimGate } from '../components/trialSim'
 import { groupRowSimKey, productSimKey } from '../lib/trialLimits'
 
@@ -21,7 +35,7 @@ interface GroupRow {
   price: number | null
   hpp: number | null
   adminPct: number | null
-  xtra: boolean
+  xtra: XtraChoice
   /** Perkiraan terjual per bulan; null = belum diketahui. */
   qty: number | null
   note: string
@@ -62,12 +76,18 @@ export function AdGroupSim({
   trial,
   products,
   categories,
+  xtraDiscount,
+  sellerType,
   targets,
 }: {
   storeId: number | null
   trial: boolean
   products: Product[] | null
   categories: FeeCategory[]
+  /** Selisih tarif XTRA toko dari tabel Shopee (pecahan). */
+  xtraDiscount: number
+  /** Jenis penjual toko: tabel admin & Biaya Pembayaran Mall. */
+  sellerType: SellerType
   targets: Targets
 }) {
   const adsPct = formatPercent(targets.adsProfit * 100)
@@ -121,6 +141,7 @@ export function AdGroupSim({
       if (known.length > 0) hpp = known.reduce((s, h) => s + h, 0) / known.length
     }
     const withFees = variants.find((v) => effectiveAdminPct(v, categories) !== null)
+    const withXtraCat = variants.find((v) => findShopeeCategory(v.xtra_category) !== null)
     const key = `p${nextKey++}`
     setRows((r) => [
       ...r,
@@ -130,8 +151,12 @@ export function AdGroupSim({
         manual: false,
         price: sold ? Math.round(sold.gmv / sold.qty) : null,
         hpp: hpp === null ? null : Math.round(hpp),
-        adminPct: withFees ? (effectiveAdminPct(withFees, categories) ?? DEFAULTS.adminPct) : DEFAULTS.adminPct,
-        xtra: withFees?.xtra ?? DEFAULTS.xtra,
+        adminPct: withFees ? (effectiveAdminPct(withFees, categories, sellerType) ?? DEFAULTS.adminPct) : DEFAULTS.adminPct,
+        xtra: {
+          on: withFees?.xtra ?? DEFAULTS.xtra,
+          category: withXtraCat?.xtra_category ?? null,
+          large: Boolean(withXtraCat?.xtra_large),
+        },
         qty: sold ? sold.qty : null,
         note: sold
           ? `Terjual ${formatNumber(sold.qty)} di ${monthLabel}; harga & HPP rata-rata variasi yang terjual.`
@@ -155,7 +180,7 @@ export function AdGroupSim({
         price: null,
         hpp: null,
         adminPct: DEFAULTS.adminPct,
-        xtra: DEFAULTS.xtra,
+        xtra: { on: DEFAULTS.xtra, category: null, large: false },
         qty: null,
         note: 'Produk baru: isi harga jual dan HPP.',
       },
@@ -176,11 +201,13 @@ export function AdGroupSim({
             price: r.price as number,
             hpp: r.hpp as number,
             adminRate: (r.adminPct ?? 0) / 100,
-            xtra: r.xtra,
+            ...xtraInputs(r.xtra, xtraDiscount),
             qty: r.qty,
           })),
           processFee: processFee ?? 0,
           packaging: packaging ?? 0,
+          paymentRate: paymentRateOf(sellerType).rate,
+          paymentCap: paymentRateOf(sellerType).cap,
           targets,
         })
       : null
@@ -290,6 +317,8 @@ export function AdGroupSim({
                   result={resultOf(r.key)}
                   gate={sim.statusOf(simKeyOf(r))}
                   target={target}
+                  xtraDiscount={xtraDiscount}
+                  sellerType={sellerType}
                   onChange={(patch) => update(r.key, patch)}
                   onRemove={() => remove(r.key)}
                 />
@@ -365,10 +394,14 @@ function GroupRowCard({
   result,
   gate,
   target,
+  xtraDiscount,
+  sellerType,
   onChange,
   onRemove,
 }: {
   row: GroupRow
+  xtraDiscount: number
+  sellerType: SellerType
   result: { row: ReturnType<typeof simulateAdGroup>['rows'][number]; price: number } | null
   /** Jatah simulasi uji coba untuk produk ini (toko berbayar selalu 'ok'). */
   gate: SimGate
@@ -402,6 +435,24 @@ function GroupRowCard({
       </div>
       <p className="mt-1 text-sm text-ink-2">{row.note}</p>
 
+      <div className="mt-3 max-w-xl text-sm font-semibold text-ink-2">
+        Kategori produk
+        <div className="mt-1 text-base font-normal text-ink">
+          <CategoryCombobox
+            value={row.xtra.category}
+            onChange={(key) => {
+              const cat = findShopeeCategory(key)
+              // Biaya admin ikut kategori yang dipilih; tetap bisa diubah di kolomnya.
+              onChange({ xtra: { ...row.xtra, category: key }, ...(cat ? { adminPct: adminPctOf(cat, sellerType) } : {}) })
+            }}
+            ariaLabel={`Kategori produk Shopee ${row.name || 'produk baru'}`}
+            discount={xtraDiscount}
+            large={row.xtra.large}
+            seller={sellerType}
+          />
+        </div>
+      </div>
+
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <label className="block text-sm font-semibold text-ink-2">
           Harga jual
@@ -428,10 +479,15 @@ function GroupRowCard({
           </span>
         </label>
       </div>
-      <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" checked={row.xtra} onChange={(e) => onChange({ xtra: e.target.checked })} className="h-5 w-5" />
-        Ikut Gratis Ongkir XTRA ({formatPercent(XTRA_FEE_RATE * 100)})
-      </label>
+      <div className="mt-3 max-w-xl text-sm">
+        <XtraPicker
+          value={row.xtra}
+          onChange={(xtra) => onChange({ xtra })}
+          name={row.name || 'produk baru'}
+          discount={xtraDiscount}
+          seller={sellerType}
+        />
+      </div>
 
       {result ? (
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 border-t border-rule pt-3 text-sm">

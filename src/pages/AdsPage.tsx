@@ -4,7 +4,17 @@ import { IconAlertCircle, IconCards, IconChevronDown, IconInfo, IconRows, IconSe
 import { AdsQuickCheck } from './AdsQuickCheck'
 import { QUICK_CHECK_TRIAL_NOTE } from '../lib/trialLimits'
 import { fetchAdReports } from '../lib/api'
-import { MIN_LINES_FOR_ACTUAL_FEE, fullMonthOf, type AdProductResult, type AdVerdict, type AdsAnalysis, type Targets } from '../lib/adsMath'
+import {
+  AD_VERDICT_LABEL,
+  AD_VERDICT_ORDER,
+  MIN_LINES_FOR_ACTUAL_FEE,
+  fullMonthOf,
+  roundUpRoas,
+  type AdProductResult,
+  type AdVerdict,
+  type AdsAnalysis,
+  type Targets,
+} from '../lib/adsMath'
 import { loadAdsAnalysis, type Loaded, type Period } from '../lib/adsLoad'
 import type { AdCandidate, CandidateStatus } from '../lib/adCandidates'
 import { addMonths, formatMonth, formatNumber, formatPercent, formatRupiah, formatRupiahShort, monthEnd } from '../lib/format'
@@ -21,21 +31,23 @@ function formatRoas(value: number | null | undefined): string {
   return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)
 }
 
-/** Target dibulatkan ke atas (lebih aman), mis. 11.53 → 11.6. */
-const roundUp1 = (v: number) => Math.ceil(v * 10 - 1e-9) / 10
+const roundUp1 = roundUpRoas
 /** Harga dibulatkan ke atas ke ratusan. */
 const roundUpPrice = (v: number) => Math.ceil(v / 100) * 100
 
-const VERDICTS: Record<AdVerdict, { label: string; tone: StampTone }> = {
-  takedown: { label: 'Takedown', tone: 'loss' },
-  kurang: { label: 'ROAS terlalu kecil', tone: 'warn' },
-  hpp_kosong: { label: 'HPP belum diisi', tone: 'neutral' },
-  hero: { label: 'Hero', tone: 'gain' },
-  aman: { label: 'Aman', tone: 'gain' },
-  belum_cukup: { label: 'Data belum cukup', tone: 'neutral' },
+const VERDICT_TONE: Record<AdVerdict, StampTone> = {
+  takedown: 'loss',
+  kurang: 'warn',
+  hpp_kosong: 'neutral',
+  hero: 'gain',
+  aman: 'gain',
+  belum_cukup: 'neutral',
 }
+const VERDICTS = Object.fromEntries(
+  AD_VERDICT_ORDER.map((v) => [v, { label: AD_VERDICT_LABEL[v], tone: VERDICT_TONE[v] }]),
+) as Record<AdVerdict, { label: string; tone: StampTone }>
 
-const VERDICT_ORDER: AdVerdict[] = ['takedown', 'kurang', 'hpp_kosong', 'hero', 'aman', 'belum_cukup']
+const VERDICT_ORDER = AD_VERDICT_ORDER
 
 export function AdsPage({
   stores,
