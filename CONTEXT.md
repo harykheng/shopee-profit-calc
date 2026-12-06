@@ -6,7 +6,7 @@ dulu sebelum mengubah kode. Untuk **pemakai aplikasi**: [PANDUAN.md](PANDUAN.md)
 toko, pantau error): [OPERASI.md](OPERASI.md). Fakta produk: [PRODUCT.md](PRODUCT.md). Sistem desain:
 [DESIGN.md](DESIGN.md).
 
-Terakhir diperbarui: 3 Desember 2026 (file rekap .md lengkap: iklan & semua pesanan).
+Terakhir diperbarui: 6 Desember 2026 (analisis iklan: potongan disesuaikan tarif XTRA baru).
 
 ---
 
@@ -244,7 +244,7 @@ Kategori belum dipilih → seperti kelompok E (`DEFAULT_XTRA_PCT` 9% / 11%, deng
 1 Des 2026, 4% lama terlalu rendah). Persen kategori (termasuk bawaan) dikurangi `store_settings.xtra_discount_pct`
 (selisih tarif toko; contoh Harel Beauty: Perawatan Tubuh tabel 9%, pesanan asli 7,5% → 1,5; tarif lama
 juga 1,5 di bawah tabel: kelompok D 5,5% vs asli 4%). Saran harga: kalau XTRA kena batas, batasnya dihitung sebagai biaya
-tetap. Halaman Iklan (`productFeeComponents`) memakai % kategori XTRA produk (tanpa batas). Saran harga dari modal (`priceLadder`), Grup iklan
+tetap. Halaman Iklan (`productFeeComponents`) memakai % kategori XTRA produk (tanpa batas). Potongan iklan dari laporan yang cair masih bertarif lama beberapa minggu setelah tarif baru: `src/lib/xtraChange.ts` (`xtraChangeAdjustment`, dipanggil di `computeAdsAnalysis`, `src/lib/adsLoad.ts`) menambah (tarif XTRA baru rata-rata produk, ditimbang penjualan − `biaya_gratis_ongkir ÷ subtotal_pesanan` di hari dasar potongan) × porsi periode sejak tanggal berlaku (Non-Mall 2026-12-01, Mall 2027-01-01) ke rata-rata toko; potongan asli per produk + tarif baru produk × faktor yang sama. Tidak dipakai kalau dasar potongan tak punya hari cair < tanggal berlaku + 30 hari, atau tarif di laporan ≥ tarif baru (hilang sendiri). Keterangan (`xtraChangeNote`) di Iklan, Cek cepat, file .md Cek cepat & Rekap. Perkiraan untung pesanan belum cair di Rekap tidak disesuaikan. Saran harga dari modal (`priceLadder`), Grup iklan
 (`simulateAdGroup`, tidak disimpan).
 
 ## 7. Halaman
@@ -334,6 +334,7 @@ npm run build
 | (17 Nov) | Data sample Cek cepat evaluasi 11.11: `npm run sample:1111` (`scripts/make-sample-1111.mjs`) → `sample-store/cek-cepat-1111/` (export pesanan 1–14 Nov + data iklan 2 periode 7 hari). Katalog/SKU/HPP sama dengan `npm run sample`; skenario: harga promo menaikkan ROAS balik modal (Sunscreen turun ke Lanjut, pantau; Micellar Stop), batal tinggi (Paket Hemat Stop), iklan tanpa penjualan (Hair Serum Stop), produk baru tanpa HPP (Glow Kit, Isi HPP). Tanpa SQL, tanpa perubahan aplikasi. |
 | (18 Nov) | Data sample "laris belum tentu untung": `npm run sample:2produk` (`scripts/make-sample-2produk.mjs`) → `sample-store/2-produk/` (export pesanan + penghasilan "Sudah Dilepas" .xlsx Oktober 2026, 2 produk, 1 barang per pesanan; potongan per unit A Rp8.000, B Rp12.000 dari uang masuk asli). Tanpa SQL, tanpa perubahan aplikasi. |
 | (3 Des) | File **rekap .md** kini lengkap: bagian **Iklan** (data iklan 1 bulan penuh di periode rekap, `loadMonthsAds` + `fullMonthAdsPeriod`; beberapa bulan = gabungan seperti halaman Iklan, kolom per bulan): untung setelah iklan, Takedown, tabel per produk, calon iklan, peringatan (bulan tanpa data, biaya belum dirinci, Biaya Iklan Shopee di halaman Biaya ≠ data iklan), definisi ROAS; bagian **Semua pesanan** (tab pesanan + perkiraan untung), "kenapa N barang", dan catatan masa pengembalian. Label iklan (`AD_VERDICT_LABEL`/`AD_VERDICT_ORDER`) dan pembulatan target ROAS ke atas (`roundUpRoas`) dipindah ke adsMath supaya halaman Iklan & file sama. Bab 3 Rekap memakai `loadMonthsAds`. Rumus untung tidak berubah. Tanpa SQL. |
+| (6 Des) | **Potongan iklan disesuaikan tarif XTRA baru** (Iklan, Cek cepat termasuk isian awal Batas modal, file .md Cek cepat & bab Iklan Rekap): laporan penghasilan dasar potongan masih berisi pesanan bertarif lama, jadi ditambah selisih tarif XTRA baru − tarif XTRA di laporan (`src/lib/xtraChange.ts`, tes `tests/xtraChange.test.ts`). `fetchIncomeDays` kini ikut membaca `biaya_gratis_ongkir`. Rumus untung bulanan tidak berubah. Tanpa SQL. |
 
 ## 11. Keputusan & ide yang belum dikerjakan
 

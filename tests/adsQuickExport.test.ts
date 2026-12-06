@@ -152,6 +152,18 @@ describe('buildQuickExport', () => {
     expect(single).not.toContain('ROAS nyata sebelumnya')
   })
 
+  it('menyebut penyesuaian tarif XTRA baru kalau ada', () => {
+    const xtraChange = { from: '2026-12-01', basisXtra: 0.04, newXtra: 0.075, periodShare: 1, storeUplift: 0.035, factor: 0.035 / 0.075 }
+    const text = buildQuickExport({
+      storeName: 'T',
+      createdAt: '2026-12-08',
+      periods: [{ ...period('2026-12-01', '2026-12-07', [dot]), xtraChange }],
+    })
+    expect(text).toContain('Potongan Shopee disesuaikan tarif baru.')
+    expect(text).toContain('±3,5%')
+    expect(md).not.toContain('disesuaikan tarif baru')
+  })
+
   it('menandai HPP rata-rata beberapa variasi', () => {
     const avg = product({ ...dot, hppTemp: false, hppAvgVariants: 3 })
     const text = buildQuickExport({

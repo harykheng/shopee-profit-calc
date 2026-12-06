@@ -11,6 +11,7 @@ import {
 } from './api'
 import {
   DEFAULT_FEE_RATE,
+  MAX_PRODUCT_FEE_RATE,
   actualFeeRates,
   analyzeAds,
   feeRateFromIncome,
@@ -21,11 +22,12 @@ import {
   type Targets,
 } from './adsMath'
 import { findAdCandidates, type AdCandidates } from './adCandidates'
-import { productFeeComponents } from './feeCategories'
+import { DEFAULT_XTRA, productFeeComponents, productXtraRate } from './feeCategories'
 import { addMonths, formatMonth, monthEnd, wibDay } from './format'
 import type { AdsParseResult } from './parsers/ads'
 import { resolveSettings, targetsOf } from './storeSettings'
 import type { AdReport } from './types'
+import { xtraChangeAdjustment, type XtraChangeAdjustment } from './xtraChange'
 
 export interface Period {
   key: string
@@ -49,6 +51,8 @@ export interface Loaded {
   perMonth?: { month: string; analysis: AdsAnalysis }[]
   /** Produk terjual yang belum diiklankan, dinilai apakah untungnya cukup untuk diiklankan. */
   candidates: AdCandidates
+  /** Penyesuaian potongan karena tarif XTRA baru (lihat xtraChange.ts); null = tidak disesuaikan. */
+  xtraChange: XtraChangeAdjustment | null
 }
 
 /** Muat & hitung analisis iklan satu periode tersimpan (dipakai halaman Iklan dan bab Iklan di Rekap). */
@@ -132,10 +136,12 @@ function computeAdsAnalysis(
   const inPeriod = incomeDays.filter((d) => d.released_date >= monthStart)
   let feeRate = feeRateFromIncome(inPeriod)
   let feeFrom: string | null = null
+  let basisDays = inPeriod
   if (feeRate !== null) {
     feeFrom = monthStart === lastMonth ? formatMonth(monthStart) : `${formatMonth(monthStart)} – ${formatMonth(lastMonth)}`
   } else {
     feeRate = feeRateFromIncome(incomeDays)
+    basisDays = incomeDays
     if (feeRate !== null) feeFrom = '3 bulan sebelumnya'
   }
 
@@ -159,9 +165,44 @@ function computeAdsAnalysis(
     subtotal: Number(i.subtotal),
     hpp: i.hpp_snapshot !== null ? Number(i.hpp_snapshot) : (hppBySku.get(i.sku) ?? null),
   })
-  const rate = feeRate ?? DEFAULT_FEE_RATE
-  const actualFees = actualFeeRates(productIncome, monthStart)
+  const baseRate = feeRate ?? DEFAULT_FEE_RATE
+  const baseActualFees = actualFeeRates(productIncome, monthStart)
   const orders = items.map(toLine)
+
+  // Tarif XTRA baru (1 Des 2026 / 1 Jan 2027): laporan dasar potongan bisa masih bertarif lama, jadi ditambah.
+  const newRates = new Map<string, number>()
+  for (const p of products) {
+    const key = productKey(p.product_name)
+    if (!newRates.has(key)) newRates.set(key, (p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p, settings.xtraDiscount) : 0)
+  }
+  const salesOf = (lines: typeof orders) => {
+    const out = new Map<string, number>()
+    for (const l of lines) {
+      if (l.status_group === 'batal') continue
+      const k = productKey(l.product_name)
+      out.set(k, (out.get(k) ?? 0) + l.subtotal)
+    }
+    return out
+  }
+  // ID Produk → nama, untuk menambah potongan asli per Kode Produk.
+  const nameById = new Map<string, string>()
+  for (const r of productIncome) if (r.product_name && !nameById.has(r.product_id)) nameById.set(r.product_id, productKey(r.product_name))
+  const adjust = (s: string, e: string, lines: typeof orders, actual: Map<string, number>) => {
+    const change =
+      feeRate === null
+        ? null
+        : xtraChangeAdjustment({ start: s, end: e, seller: settings.sellerType, basisDays, newRates, sales: salesOf(lines) })
+    if (!change) return { change, rate: baseRate, actual }
+    const adjusted = new Map<string, number>()
+    for (const [id, r] of actual) {
+      const key = nameById.get(id)
+      const up = key !== undefined && newRates.has(key) ? newRates.get(key)! * change.factor : change.storeUplift
+      adjusted.set(id, Math.min(r + up, MAX_PRODUCT_FEE_RATE))
+    }
+    return { change, rate: baseRate + change.storeUplift, actual: adjusted }
+  }
+  const { change: xtraChange, rate, actual: actualFees } = adjust(start, end, orders, baseActualFees)
+
   const analysis = analyzeAds({
     reports,
     orders,
@@ -176,22 +217,33 @@ function computeAdsAnalysis(
   // Gabungan: hitung juga per bulan (data iklan & pesanan bulan itu saja) untuk dibandingkan.
   const perMonth =
     months && months.length > 1
-      ? months.map((m) => ({
-          month: m,
-          analysis: analyzeAds({
-            reports: reports.filter((r) => r.period === `${m}|${monthEnd(m)}`),
-            orders: items.filter((i) => i.created_at && wibDay(i.created_at).slice(0, 7) === m.slice(0, 7)).map(toLine),
-            feeRate: rate,
-            fallbackHpp,
-            fallbackVariants,
-            feeComponents,
-            targets,
-            actualFees: actualFeeRates(
+      ? months.map((m) => {
+          const monthOrders = items
+            .filter((i) => i.created_at && wibDay(i.created_at).slice(0, 7) === m.slice(0, 7))
+            .map(toLine)
+          const fees = adjust(
+            m,
+            monthEnd(m),
+            monthOrders,
+            actualFeeRates(
               productIncome.filter((r) => r.month >= addMonths(m, -3) && r.month <= m),
               m,
             ),
-          }),
-        }))
+          )
+          return {
+            month: m,
+            analysis: analyzeAds({
+              reports: reports.filter((r) => r.period === `${m}|${monthEnd(m)}`),
+              orders: monthOrders,
+              feeRate: fees.rate,
+              fallbackHpp,
+              fallbackVariants,
+              feeComponents,
+              targets,
+              actualFees: fees.actual,
+            }),
+          }
+        })
       : undefined
   // ID Produk per nama (dari laporan penghasilan) supaya produk tanpa iklan juga memakai potongan aslinya.
   const idLines = new Map<string, { id: string; lines: number }>()
@@ -209,6 +261,6 @@ function computeAdsAnalysis(
     productIds: new Map([...idLines].map(([k, v]) => [k, v.id])),
     targets,
   })
-  return { targets, analysis, feeRate: rate, feeFrom, hasOrders: items.length > 0, perMonth, candidates }
+  return { targets, analysis, feeRate: rate, feeFrom, hasOrders: items.length > 0, perMonth, candidates, xtraChange }
 }
 

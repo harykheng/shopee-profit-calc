@@ -18,6 +18,7 @@ import type { AdsParseResult } from '../lib/parsers/ads'
 import { formatNumber, formatPercent, formatRupiah, periodDays } from '../lib/format'
 import type { Store } from '../lib/types'
 import { isHitungCuan } from '../lib/brand'
+import { xtraChangeNote } from '../lib/xtraChange'
 import { HppLimitCheck } from './HppLimitCheck'
 
 /** Mode batas modal (data iklan toko lain, tanpa HPP): hanya di Profit Shopee, tidak tampil di HitungCuan. */
@@ -359,6 +360,10 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           {done.problem && <Alert tone={ordersSave.kind === 'saved' && done.files.length === 0 ? 'info' : 'error'}>{done.problem}</Alert>}
           {done.error ? <ErrorBox error={done.error} /> : null}
 
+          {latest?.data.xtraChange && (
+            <Alert title="Potongan Shopee disesuaikan tarif XTRA baru">{xtraChangeNote(latest.data.xtraChange)}</Alert>
+          )}
+
           {latest && limitMode && (
             <>
               {previous && (
@@ -462,6 +467,7 @@ function downloadExport(store: Store | null, checked: CheckedPeriod[]) {
       analysis: c.data.analysis,
       targets: c.data.targets,
       hasOrders: c.data.hasOrders,
+      xtraChange: c.data.xtraChange,
     })),
   })
   downloadText(quickExportFileName(store.name, last.end), text)
