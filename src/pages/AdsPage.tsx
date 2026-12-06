@@ -16,6 +16,7 @@ import {
   type Targets,
 } from '../lib/adsMath'
 import { loadAdsAnalysis, type Loaded, type Period } from '../lib/adsLoad'
+import { xtraChangeNote } from '../lib/xtraChange'
 import type { AdCandidate, CandidateStatus } from '../lib/adCandidates'
 import { addMonths, formatMonth, formatNumber, formatPercent, formatRupiah, formatRupiahShort, monthEnd } from '../lib/format'
 import { formatPeriod, periodKey } from '../components/adsUpload'
@@ -640,6 +641,7 @@ function SummaryCard({ data, period }: { data: Loaded; period: Period }) {
         <strong>{formatPercent(data.feeRate * 100)}</strong>{' '}
         {data.feeFrom ? `(dari laporan penghasilan ${data.feeFrom})` : '(perkiraan, karena laporan penghasilan belum di-upload)'}
       </p>
+      {data.xtraChange && <p className="mt-1 text-sm text-ink-2">{xtraChangeNote(data.xtraChange)}</p>}
       <FeeCoverage products={a.products} />
       <dl className="tear mt-4 space-y-2 pt-3">
         <Line label="Biaya iklan" value={formatRupiah(a.totalSpend)} strong />

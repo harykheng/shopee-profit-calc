@@ -21,6 +21,7 @@ import {
   type RecapInsight,
 } from './recapMath'
 import type { MonthlyRecap } from './types'
+import { xtraChangeNote, type XtraChangeAdjustment } from './xtraChange'
 
 export interface RecapTotals {
   income: number
@@ -121,6 +122,8 @@ export type RecapAdsExport =
       hasOrders: boolean
       /** Lebih dari 1 bulan: hasil per bulan. */
       perMonth?: { month: string; analysis: AdsAnalysis }[]
+      /** Potongan ditambah karena tarif XTRA baru (lihat xtraChange.ts). */
+      xtraChange?: XtraChangeAdjustment | null
       candidates: AdCandidates
     }
 
@@ -452,6 +455,10 @@ function writeAds(out: string[], ads: RecapAdsExport, months: MonthlyRecap[], pe
       'dari untung bersih di atas: biaya iklan sudah dikurangi di sana, jadi jangan dikurangkan lagi.',
   )
   out.push('')
+  if (ads.xtraChange) {
+    out.push(xtraChangeNote(ads.xtraChange))
+    out.push('')
+  }
 
   // Biaya Iklan Shopee di halaman Biaya (yang dipakai untung bersih) vs total di data iklan.
   if (a.spendFrom === 'keseluruhan') {

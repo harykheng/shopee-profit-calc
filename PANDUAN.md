@@ -372,6 +372,9 @@ baru atau mengganti target ROAS.
 
 - **Data iklan tidak disimpan.** Hasilnya hilang saat halaman ditutup. HPP, potongan, dan target untung
   diambil dari data toko yang sudah ada.
+- **Sejak tarif Gratis Ongkir XTRA baru (1 Des 2026)** potongannya otomatis ditambah. Muncul kotak
+  **"Potongan Shopee disesuaikan tarif XTRA baru"**, dan file .md juga menyebutnya (lihat "Dari mana
+  angka-angkanya?" di bawah). Di mode **Batas modal**, isian awal kolom potongan sudah termasuk tambahan ini.
 - **Export pesanan disimpan** seperti di halaman Upload (nanti dipakai juga untuk Rekap; upload ulang
   tidak membuat dobel), jadi tidak perlu bolak-balik ke halaman Upload. Dengan pesanan, aplikasi tahu
   **variasi mana yang terjual** dan pesanan batal ikut dikurangi.
@@ -546,6 +549,16 @@ melihat atau mengeklik produkmu. Mulai dengan budget kecil, lalu lihat hasilnya 
   produk berkategori admin tinggi dinilai lebih berat, yang rendah lebih ringan, dan totalnya
   tetap cocok dengan uang yang benar-benar cair. Produk yang belum diisi memakai rata-rata toko.
   Kartu produk menulis "disesuaikan admin produk ini" atau "rata-rata toko".
+- **Tarif Gratis Ongkir XTRA baru** (mulai **1 Desember 2026**; Shopee Mall mulai **1 Januari 2027**).
+  Laporan penghasilan yang dipakai di atas berisi uang yang **sudah cair**, jadi beberapa minggu setelah
+  tanggal itu isinya masih pesanan bertarif lama, dan potongannya terlalu kecil. Untuk periode iklan sejak
+  tanggal itu, aplikasi menambah potongan sendiri. Caranya: tarif XTRA di laporanmu dibandingkan dengan
+  tarif baru produkmu (kategori produk Shopee, dikurangi selisih tarif toko di Pengaturan hitungan), lalu
+  selisihnya ditambahkan. Produk bertarif XTRA tinggi naik lebih banyak, dan produk tanpa XTRA tidak naik.
+  Di halaman Iklan, Cek cepat, dan file .md muncul keterangan **"Potongan sudah ditambah ±…%"**. Makin
+  banyak pesanan bertarif baru yang cair, makin kecil tambahannya. Kalau laporan dasarnya sudah bertarif
+  baru, tambahan ini hilang sendiri. Supaya tepat, pilih **kategori produk** di Simulasi Harga dan isi
+  **selisih tarif XTRA** tokomu. Kalau belum diisi, tambahannya bisa sedikit terlalu besar.
 - **Harga jual** diambil dari export pesanan (rata-rata harga yang benar-benar terjual).
 - **HPP** dari halaman HPP (rata-rata variasi, ditimbang sesuai jumlah terjual).
 - **Target untung 5%** setelah iklan dan **target harga 20%** bisa diubah oleh pengelola aplikasi

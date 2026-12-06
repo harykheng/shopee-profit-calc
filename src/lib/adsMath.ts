@@ -205,7 +205,7 @@ export function targetRoasFromMargin(
 }
 
 /** Potongan per produk tidak boleh keluar dari rentang masuk akal setelah disesuaikan. */
-const MAX_PRODUCT_FEE_RATE = 0.9
+export const MAX_PRODUCT_FEE_RATE = 0.9
 
 /** Minimal baris pesanan per produk sebelum potongan aslinya dipakai (1–2 pesanan bisa kebetulan kena voucher). */
 export const MIN_LINES_FOR_ACTUAL_FEE = 3

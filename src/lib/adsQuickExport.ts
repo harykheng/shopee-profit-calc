@@ -2,6 +2,7 @@
 // bertanya lebih dalam. Fungsi murni: tidak ada data pembeli, hanya angka per produk yang sudah dihitung aplikasi.
 import type { AdProductResult, AdVerdict, AdsAnalysis, Targets } from './adsMath'
 import { fileSlug, formatDate, formatNumber, formatPercent, formatRupiah } from './format'
+import { xtraChangeNote, type XtraChangeAdjustment } from './xtraChange'
 
 /** Label Cek cepat (versi keputusan lanjut / stop). Dipakai di tampilan dan di file .md. */
 export const QUICK_VERDICT: Record<AdVerdict, { label: string; note: string }> = {
@@ -30,6 +31,8 @@ export interface QuickExportPeriod {
   analysis: AdsAnalysis
   targets: Targets
   hasOrders: boolean
+  /** Potongan ditambah karena tarif XTRA baru (lihat xtraChange.ts). */
+  xtraChange?: XtraChangeAdjustment | null
 }
 
 export const formatRoas = (v: number | null | undefined): string =>
@@ -98,6 +101,7 @@ export function buildQuickExport(input: { storeName: string; createdAt: string; 
         'diperkirakan dari data iklan.',
     )
   }
+  if (latest.xtraChange) out.push(`- **Potongan Shopee disesuaikan tarif baru.** ${xtraChangeNote(latest.xtraChange)}`)
   out.push(
     '- **Semua angka sudah dihitung aplikasi** dengan HPP, potongan Shopee, dan target untung toko saya. ' +
       'Tolong pakai definisi di bagian "Cara membaca angka", jangan menghitung ulang dengan definisi ROAS umum.',

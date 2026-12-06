@@ -608,10 +608,10 @@ export async function fetchEarlierOrdersCompleted(storeId: number, from: string,
 
 /** Penghasilan per tanggal dana dilepas, mulai `fromDay` (YYYY-MM-DD), opsional sampai `toDay`. */
 export async function fetchIncomeDays(storeId: number, fromDay: string, toDay?: string) {
-  return fetchAllPages<{ released_date: string; total_income: number; subtotal_pesanan: number }>((a, b) => {
+  return fetchAllPages<{ released_date: string; total_income: number; subtotal_pesanan: number; biaya_gratis_ongkir: number }>((a, b) => {
     let q = supabase
       .from('income')
-      .select('released_date, total_income, subtotal_pesanan')
+      .select('released_date, total_income, subtotal_pesanan, biaya_gratis_ongkir')
       .eq('store_id', storeId)
       .gte('released_date', fromDay)
     if (toDay) q = q.lte('released_date', toDay)
