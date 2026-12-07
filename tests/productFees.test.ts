@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   XTRA_CHANGE_DATE,
   feeTariffMark,
+  feeTariffLines,
   feeTariffSummary,
   tariffActualText,
   productFeesFromIncome,
@@ -152,5 +153,61 @@ describe('tanda & ringkasan tarif', () => {
   it('ID Produk per nama: yang paling banyak pesanannya', () => {
     const ids = productIdsByName([herocyn, { ...herocyn, product_id: 'H2' }, herocyn], productKey)
     expect(ids.get(productKey('HEROCYN 50gr 6pcs'))).toBe('H')
+  })
+})
+
+describe('perkiraan dari kategori (belum ada pesanan sejak 1 Des)', () => {
+  const kemiriOld = [old('K', 189_000, 0.04), old('K', 189_000, 0.04), old('K', 189_000, 0.04)].map((l) => ({
+    ...l,
+    product_name: 'KemiriKu Minyak Rambut',
+  }))
+  const cat = (name: string) => (name.startsWith('KemiriKu') ? 0.075 : null)
+
+  it('XTRA lama diganti XTRA kategori; admin, proses, dan biaya lain tetap dari pesanan lama', () => {
+    const lama = productFeesFromIncome({ ...period, lines: kemiriOld }).byId.get('K')!
+    const k = productFeesFromIncome({ ...period, lines: kemiriOld, categoryXtra: cat }).byId.get('K')!
+    expect(lama.tariff).toBe('lama')
+    expect(lama.rate).toBeCloseTo(0.0825 + 0.04 + 1_250 / 189_000)
+    expect(k).toMatchObject({ tariff: 'kategori', newLines: 0 })
+    expect(k.rate).toBeCloseTo(0.0825 + 0.075 + 1_250 / 189_000)
+    expect(k.adminPct).toBeCloseTo(0.0825)
+    expect(k.xtraPct).toBe(0.075)
+  })
+
+  it('voucher penjual: XTRA kategori dihitung dari harga − voucher', () => {
+    const lines = kemiriOld.map((l) => ({ ...l, voucher_subsidi: -18_900, total_income: l.total_income - 18_900 }))
+    const k = productFeesFromIncome({ ...period, lines, categoryXtra: cat }).byId.get('K')!
+    expect(k.rate).toBeCloseTo(0.0825 + 0.1 + 1_250 / 189_000 + 0.075 * 0.9)
+  })
+
+  it('kategori belum dipilih: tarif lama; sudah ada pesanan sejak 1 Des: tarif asli', () => {
+    const f = productFeesFromIncome({ ...period, lines: [...kemiriOld, old('X', 50_000, 0.04), old('X', 50_000, 0.04), old('X', 50_000, 0.04), herocyn], categoryXtra: () => 0.09 })
+    expect(f.byId.get('K')!.tariff).toBe('kategori')
+    expect(f.byId.get('H')!.tariff).toBe('baru')
+    expect(f.byId.get('H')!.xtraPct).toBeCloseTo(0.045)
+    const none = productFeesFromIncome({ ...period, lines: kemiriOld, categoryXtra: () => null })
+    expect(none.byId.get('K')!.tariff).toBe('lama')
+  })
+
+  it('periode sebelum 1 Des: kategori tidak dipakai', () => {
+    const f = productFeesFromIncome({ ...period, periodStart: '2026-11-01', periodEnd: '2026-11-30', lines: kemiriOld, categoryXtra: cat })
+    expect(f.byId.get('K')!.tariff).toBe('lama')
+  })
+
+  it('tanda, kelompok, dan teks .md', () => {
+    const fees = productFeesFromIncome({ ...period, lines: [...kemiriOld, old('L', 50_000, 0.04), old('L', 50_000, 0.04), old('L', 50_000, 0.04)], categoryXtra: cat })
+    const products = [
+      { code: 'K', name: 'KemiriKu Minyak Rambut', feeSource: 'aktual' as const },
+      { code: 'L', name: 'Lama', feeSource: 'aktual' as const },
+    ]
+    expect(feeTariffMark(products[0], fees)).toBe('(perkiraan dari kategori)')
+    expect(feeTariffMark(products[1], fees)).toBe('(tarif baru belum terbaca)')
+    const s = feeTariffSummary(products, fees)!
+    expect(s.category.map((c) => c.name)).toEqual(['KemiriKu Minyak Rambut'])
+    expect(s.oldTariff).toEqual(['Lama'])
+    const md = feeTariffLines(s).join('\n')
+    expect(md).toContain('Perkiraan dari kategori')
+    expect(md).toContain('KemiriKu Minyak Rambut (admin 8,3% dari pesanan lama, XTRA 7,5% dari kategori)')
+    expect(md).toContain('kategori produk belum dipilih di Simulasi Harga')
   })
 })
