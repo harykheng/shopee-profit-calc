@@ -374,9 +374,10 @@ baru atau mengganti target ROAS.
   diambil dari data toko yang sudah ada.
 - **Sejak tarif Gratis Ongkir XTRA baru (1 Des 2026)** muncul kotak kuning yang langsung menjawab **berapa produk
   sudah memakai tarif baru** (mis. "2 dari 16 produk sudah memakai tarif Gratis Ongkir XTRA baru"), atau "belum
-  terbaca" kalau laporan penghasilan yang di-upload belum berisi pesanan sejak 1 Des. Tekan **Lihat produknya**
-  untuk daftar per kelompok: tarif baru (dengan persen admin & XTRA), tarif lama, dan perkiraan (lihat "Dari mana
-  angka-angkanya?" di bawah). File .md menulis daftar yang sama.
+  terbaca" kalau laporan penghasilan yang di-upload belum berisi pesanan sejak 1 Des. Kotaknya mulai **tertutup**;
+  tekan judulnya untuk membuka apa yang harus dilakukan dan daftar produk per kelompok: tarif baru (dengan persen
+  admin & XTRA), tarif lama, dan perkiraan (lihat "Dari mana angka-angkanya?" di bawah). Tekan lagi untuk menutup.
+  File .md menulis daftar yang sama.
 - **Export pesanan disimpan** seperti di halaman Upload (nanti dipakai juga untuk Rekap; upload ulang
   tidak membuat dobel), jadi tidak perlu bolak-balik ke halaman Upload. Dengan pesanan, aplikasi tahu
   **variasi mana yang terjual** dan pesanan batal ikut dikurangi.

@@ -4,7 +4,7 @@ import { APP_NAME, hasSupportWhatsApp, isHitungCuan, supportUrl } from '../lib/b
 import { adminHint, errorText, friendlyError } from '../lib/errors'
 import { ParseError } from '../lib/parsers/common'
 import { reportError } from '../lib/reportError'
-import { IconAlertCircle, IconArrowRight, IconCheck, IconCheckCircle, IconError, IconEye, IconEyeOff, IconInfo, IconMinus, IconWarning, IconWhatsApp, IconX } from './icons'
+import { IconAlertCircle, IconArrowRight, IconCheck, IconCheckCircle, IconChevronDown, IconError, IconEye, IconEyeOff, IconInfo, IconMinus, IconWarning, IconWhatsApp, IconX } from './icons'
 
 type Variant = 'primary' | 'secondary' | 'danger'
 
@@ -208,8 +208,39 @@ const ICONS: Record<Tone, typeof IconInfo> = {
   success: IconCheckCircle,
 }
 
-export function Alert({ tone = 'info', title, children }: { tone?: Tone; title?: ReactNode; children?: ReactNode }) {
+/**
+ * Kotak pesan. `collapsible`: hanya ikon + judul (+ `hint` kecil di bawahnya) yang terlihat; isi dibuka/ditutup
+ * dengan menekan judul, mulai tertutup.
+ */
+export function Alert({
+  tone = 'info',
+  title,
+  children,
+  collapsible = false,
+  hint,
+}: {
+  tone?: Tone
+  title?: ReactNode
+  children?: ReactNode
+  collapsible?: boolean
+  hint?: ReactNode
+}) {
   const Icon = ICONS[tone]
+  if (collapsible) {
+    return (
+      <details className={`rounded-2xl border px-4 py-2 ${TONES[tone].box}`}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+          <Icon className={`shrink-0 ${TONES[tone].icon}`} />
+          <span className="min-w-0 flex-1 py-1 text-ink">
+            <span className="block font-semibold">{title}</span>
+            {hint && <span className="block text-sm text-ink-2">{hint}</span>}
+          </span>
+          <IconChevronDown size={18} className="chev shrink-0 text-ink-2" />
+        </summary>
+        <div className="pb-2 pl-8 text-ink-2 [overflow-wrap:anywhere]">{children}</div>
+      </details>
+    )
+  }
   return (
     <div className={`rounded-2xl border px-4 py-3 ${TONES[tone].box}`} role={tone === 'error' ? 'alert' : undefined}>
       <div className="flex gap-3">
