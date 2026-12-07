@@ -4,6 +4,7 @@ import type { AdProductResult, AdVerdict, AdsAnalysis, Targets } from './adsMath
 import { fileSlug, formatDate, formatNumber, formatPercent, formatRupiah } from './format'
 import { ORDER_DEFINITIONS, ORDER_SECTIONS_MISSING, writePembatalan, writeVoucher, type OrderInsights } from './orderInsights'
 import { feeTariffLines, feeTariffMark, feeTariffSummary, type ProductFees } from './productFees'
+import { AD_USAGE_MIN_PCT, type AdUsage } from './adUsage'
 
 /** Label Cek cepat (versi keputusan lanjut / stop). Dipakai di tampilan dan di file .md. */
 export const QUICK_VERDICT: Record<AdVerdict, { label: string; note: string }> = {
@@ -34,6 +35,10 @@ export interface QuickExportPeriod {
   hasOrders: boolean
   /** Potongan asli per produk, tarif XTRA lama & baru dipisah (lihat productFees.ts). */
   productFees?: ProductFees | null
+  /** Biaya iklan ÷ penjualan toko vs syarat diskon XTRA (hanya kalau toko memakai selisih tarif XTRA). */
+  adUsage?: AdUsage | null
+  /** Selisih tarif XTRA toko (poin persen). */
+  xtraDiscountPct?: number
 }
 
 export const formatRoas = (v: number | null | undefined): string =>
@@ -43,6 +48,26 @@ export const formatRoas = (v: number | null | undefined): string =>
 
 const periodText = (p: { start: string; end: string; days: number }) =>
   `${formatDate(p.start)} – ${formatDate(p.end)} (${p.days} hari)`
+
+/** Baris "Penting dibaca dulu": syarat diskon Gratis Ongkir XTRA dari penggunaan iklan. */
+export function adUsageLine(u: AdUsage, discountPct: number): string {
+  const d = formatPercent(discountPct).slice(0, -1)
+  const min = formatPercent(AD_USAGE_MIN_PCT)
+  const state =
+    u.status === 'di_bawah'
+      ? `**di bawah syarat ${min}**, jadi diskonnya bisa hilang`
+      : u.status === 'dekat'
+        ? `**dekat batas ${min}**`
+        : `di atas syarat ${min}`
+  return (
+    `- **Biaya iklan ±${formatPercent(u.pct)} dari penjualan toko** (${formatRupiah(u.spend)} dari ` +
+    `${formatRupiah(u.sales)}, pesanan tidak batal), ${state}. Toko ini mendapat diskon Gratis Ongkir XTRA ${d} poin ` +
+    `dari program Shopee "Hemat Biaya Layanan" selama penggunaan saldo iklan minimal ${min}. Kalau biaya iklan turun di ` +
+    `bawah ${formatRupiah(u.minSpend)} untuk periode sepanjang ini, Gratis Ongkir XTRA **semua produk** (termasuk yang ` +
+    `tidak diiklankan) bisa naik ${d} poin. Ingat ini sebelum menyarankan mematikan banyak iklan sekaligus. Angka ini ` +
+    'perkiraan; angka resmi ada di Seller Centre.'
+  )
+}
 
 /** Isi sel tabel Markdown: tanpa garis tegak dan baris baru yang merusak tabel. */
 const cell = (text: string) => text.replace(/\r?\n/g, ' ').replace(/\|/g, '/').trim()
@@ -110,6 +135,7 @@ export function buildQuickExport(input: {
   }
   const tariff = feeTariffSummary(quickProducts(latest.analysis), latest.productFees)
   if (tariff) out.push(...feeTariffLines(tariff))
+  if (latest.adUsage && (latest.xtraDiscountPct ?? 0) > 0) out.push(adUsageLine(latest.adUsage, latest.xtraDiscountPct ?? 0))
   out.push(
     '- **Semua angka sudah dihitung aplikasi** dengan HPP, potongan Shopee, dan target untung toko saya. ' +
       'Tolong pakai definisi di bagian "Cara membaca angka", jangan menghitung ulang dengan definisi ROAS umum.',

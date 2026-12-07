@@ -6,6 +6,7 @@ import { fetchIncomeFeeLines, fetchProducts, fetchStoreSettings, saveStoreSettin
 import { XTRA_CHANGE_DATE, type IncomeFeeLine } from '../lib/productFees'
 import { wibToday } from '../lib/subscription'
 import { suggestXtraDiscount } from '../lib/xtraDiscountSuggest'
+import { AD_USAGE_MIN_PCT } from '../lib/adUsage'
 import type { Product } from '../lib/types'
 import {
   DEFAULT_SETTINGS,
@@ -189,7 +190,21 @@ export function StoreSettingsCard({
             </Field>
             <Field
               label="Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee"
-              hint={`Dalam poin persen. Cek satu pesanan: Seller Centre → Pesanan Saya → Periksa Rincian → Informasi Pembayaran, lalu bandingkan Biaya Gratis Ongkir XTRA dengan harga produknya. Contoh: tabel Shopee Perawatan Tubuh 9%, di pesananmu 7,5% → isi 1,5. Berlaku untuk semua kategori XTRA di Simulasi Harga dan halaman Iklan. Bawaan 0 (sama dengan tabel), maks ${MAX_XTRA_DISCOUNT_PCT}.`}
+              hint={
+                <>
+                  Dalam poin persen. Contoh: tabel Shopee Perawatan Tubuh 9%, di pesananmu 7,5% → isi 1,5. Berlaku untuk
+                  semua kategori XTRA di Simulasi Harga dan halaman Iklan. Bawaan 0 (sama dengan tabel), maks{' '}
+                  {MAX_XTRA_DISCOUNT_PCT}.
+                  <span className="mt-2 block">
+                    <strong>Dari mana selisih ini?</strong> Biasanya dari program Shopee{' '}
+                    <strong>Hemat Biaya Layanan s.d. 1,5% dengan Tingkatkan Penggunaan Saldo Iklan</strong>: selama
+                    penggunaan saldo iklan minimal {AD_USAGE_MIN_PCT}% dari penjualan, biaya layanan Gratis Ongkir XTRA
+                    lebih rendah. Kalau iklan dikurangi di bawah batas itu, selisihnya bisa hilang. Halaman Iklan dan
+                    Cek cepat menunjukkan posisimu terhadap batas ini. Cek angkanya di satu pesanan: Seller Centre →
+                    Pesanan Saya → Periksa Rincian → Informasi Pembayaran.
+                  </span>
+                </>
+              }
             >
               <DecimalInput
                 value={values.xtraDiscountPct}

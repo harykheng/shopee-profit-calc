@@ -27,6 +27,7 @@ import { resolveSettings, targetsOf } from './storeSettings'
 import type { AdReport } from './types'
 import { feeRatesOf, productFeesFromIncome, productIdsByName, type ProductFees } from './productFees'
 import { suggestXtraDiscount, type XtraDiscountSuggestion } from './xtraDiscountSuggest'
+import { adUsage, type AdUsage } from './adUsage'
 
 export interface Period {
   key: string
@@ -57,6 +58,13 @@ export interface Loaded {
   productFees: ProductFees
   /** Saran selisih tarif XTRA toko dari pesanan sejak tarif baru di laporan penghasilan; null = tidak ada saran. */
   xtraDiscountSuggestion: XtraDiscountSuggestion | null
+  /** Selisih tarif XTRA toko yang dipakai (poin persen, Pengaturan hitungan). */
+  xtraDiscountPct: number
+  /**
+   * Biaya iklan ÷ penjualan toko periode ini, untuk syarat diskon XTRA dari penggunaan iklan (lihat adUsage.ts).
+   * Hanya kalau toko memakai selisih XTRA, biaya iklan lengkap (Data Keseluruhan), dan ada export pesanan.
+   */
+  adUsage: AdUsage | null
 }
 
 /** Muat & hitung analisis iklan satu periode tersimpan (dipakai halaman Iklan dan bab Iklan di Rekap). */
@@ -237,6 +245,12 @@ function computeAdsAnalysis(
         currentPct: Math.round(settings.xtraDiscount * 1000) / 10,
       })
     : null
+  const xtraDiscountPct = Math.round(settings.xtraDiscount * 1000) / 10
+  const storeSales = items.filter((i) => i.status_group !== 'batal').reduce((s, i) => s + Number(i.subtotal), 0)
+  const usage =
+    xtraDiscountPct > 0 && analysis.spendFrom === 'keseluruhan' && items.length > 0
+      ? adUsage(analysis.totalSpend, storeSales)
+      : null
   return {
     targets,
     analysis,
@@ -247,6 +261,8 @@ function computeAdsAnalysis(
     candidates,
     productFees,
     xtraDiscountSuggestion,
+    xtraDiscountPct,
+    adUsage: usage,
   }
 }
 
