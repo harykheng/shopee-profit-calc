@@ -363,8 +363,10 @@ baru atau mengganti target ROAS.
 
 1. Download dari Shopee untuk tanggal yang sama (mis. 3 atau 7 hari terakhir):
    - **data iklan** (.csv), dan
-   - **export pesanan** (.xlsx): Pesanan Saya → Export, status **Semua**.
-2. Di halaman Iklan, tekan **Cek cepat**, lalu pilih **semua filenya sekaligus** (iklan dan pesanan).
+   - **export pesanan** (.xlsx): Pesanan Saya → Export, status **Semua**, dan
+   - boleh ditambah **laporan penghasilan "Sudah Dilepas"** (.xlsx): Keuangan → Penghasilan Saya → Sudah
+     Dilepas → Export. Ini supaya potongan Shopee per produk (admin, Gratis Ongkir XTRA) memakai angka asli.
+2. Di halaman Iklan, tekan **Cek cepat**, lalu pilih **semua filenya sekaligus** (iklan, pesanan, penghasilan).
    Boleh **2 periode** (mis. minggu lalu dan minggu ini) supaya kelihatan naik atau turun.
 3. Per produk muncul: **Lanjut**, **Lanjut, pantau**, **Stop**, **Belum cukup data**, atau **Isi HPP**,
    beserta biaya per klik, % klik yang jadi pesanan, ROAS nyata, dan ROAS balik modal. Aturan Stop sama
@@ -381,6 +383,13 @@ baru atau mengganti target ROAS.
 - **Export pesanan disimpan** seperti di halaman Upload (nanti dipakai juga untuk Rekap; upload ulang
   tidak membuat dobel), jadi tidak perlu bolak-balik ke halaman Upload. Dengan pesanan, aplikasi tahu
   **variasi mana yang terjual** dan pesanan batal ikut dikurangi.
+- **Laporan penghasilan "Sudah Dilepas" juga disimpan** seperti di halaman Upload (dipakai juga untuk Rekap;
+  upload ulang tidak membuat dobel). Aplikasi mengenali sendiri mana export pesanan dan mana laporan
+  penghasilan. Muncul kotak hijau **"Laporan penghasilan tersimpan"**, dan kotak tarif Gratis Ongkir XTRA langsung
+  memakai pesanan sejak 1 Des di file itu. Penjualan yang dihitung tetap dari data iklan dan export pesanan,
+  **sudah cair atau belum**: file ini hanya sumber persen potongan. Kalau **nama toko di file berbeda** dengan
+  toko yang dipilih, file **tidak disimpan**; kalau memang tokomu (hanya beda penulisan), upload lewat halaman
+  Upload, yang menanyakan dulu sebelum menyimpan. Mode Batas modal tetap hanya membaca data iklan.
 - **Lupa memilih export pesanan?** Muncul kotak kuning **"Pesanan tanggal ini belum ada, label Stop/Lanjut
   belum pasti"** dengan tombol **Pilih export pesanan**. Hasil langsung dihitung ulang tanpa memilih file
   iklan lagi. Kalau pesanan sudah ada tapi pesanan hari terakhir belum ikut, pakai tombol **Perbarui

@@ -20,7 +20,7 @@ import { ROUTES, navigate } from '../lib/router'
 import { formatDate, formatDateTime, formatNumber, formatRupiah } from '../lib/format'
 import { ParseError, type ParseWarning } from '../lib/parsers/common'
 import type { AdsParseResult } from '../lib/parsers/ads'
-import type { IncomeParseResult } from '../lib/parsers/income'
+import { shopNameDiffers, type IncomeParseResult } from '../lib/parsers/income'
 import type { OrdersParseResult } from '../lib/parsers/orders'
 import type { Product, Store, UpsertCounts } from '../lib/types'
 
@@ -665,10 +665,6 @@ function OrdersPreview({ parsed }: { parsed: Parsed<OrdersParseResult> | null })
   )
 }
 
-function normalizeName(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
 function IncomePreview({
   parsed,
   store,
@@ -684,11 +680,7 @@ function IncomePreview({
   const r = parsed.result!
   const adjustmentsTotal = r.adjustments.reduce((s, a) => s + a.amount, 0)
   const orderCount = new Set(r.orders.map((o) => o.order_no)).size
-  const shopMismatch =
-    store &&
-    r.shopName &&
-    !normalizeName(r.shopName).includes(normalizeName(store.name)) &&
-    !normalizeName(store.name).includes(normalizeName(r.shopName))
+  const shopMismatch = store && shopNameDiffers(r.shopName, store.name)
   return (
     <div className="mt-4">
       <Alert tone="success" title={parsed.fileName}>
