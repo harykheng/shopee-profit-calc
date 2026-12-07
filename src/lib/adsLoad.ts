@@ -26,6 +26,7 @@ import type { AdsParseResult } from './parsers/ads'
 import { resolveSettings, targetsOf } from './storeSettings'
 import type { AdReport } from './types'
 import { feeRatesOf, productFeesFromIncome, productIdsByName, type ProductFees } from './productFees'
+import { suggestXtraDiscount, type XtraDiscountSuggestion } from './xtraDiscountSuggest'
 
 export interface Period {
   key: string
@@ -54,6 +55,8 @@ export interface Loaded {
    * Dipakai untuk tanda "(perkiraan dari kategori)" / "(tarif baru belum terbaca)" / "(perkiraan)" dan daftar di "Penting dibaca dulu".
    */
   productFees: ProductFees
+  /** Saran selisih tarif XTRA toko dari pesanan sejak tarif baru di laporan penghasilan; null = tidak ada saran. */
+  xtraDiscountSuggestion: XtraDiscountSuggestion | null
 }
 
 /** Muat & hitung analisis iklan satu periode tersimpan (dipakai halaman Iklan dan bab Iklan di Rekap). */
@@ -226,6 +229,24 @@ function computeAdsAnalysis(
     productIds,
     targets,
   })
-  return { targets, analysis, feeRate: rate, feeFrom, hasOrders: items.length > 0, perMonth, candidates, productFees }
+  const xtraDiscountSuggestion = productFees.changeFrom
+    ? suggestXtraDiscount({
+        lines: productIncome,
+        products,
+        seller: settings.sellerType,
+        currentPct: Math.round(settings.xtraDiscount * 1000) / 10,
+      })
+    : null
+  return {
+    targets,
+    analysis,
+    feeRate: rate,
+    feeFrom,
+    hasOrders: items.length > 0,
+    perMonth,
+    candidates,
+    productFees,
+    xtraDiscountSuggestion,
+  }
 }
 

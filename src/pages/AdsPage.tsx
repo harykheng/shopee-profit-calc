@@ -3,7 +3,7 @@ import { Alert, Button, Card, ErrorBox, PageTitle, ScrollX, Spinner, Stamp, butt
 import { IconAlertCircle, IconCards, IconChevronDown, IconInfo, IconRows, IconSearch, IconUpload } from '../components/icons'
 import { AdsQuickCheck } from './AdsQuickCheck'
 import { QUICK_CHECK_TRIAL_NOTE } from '../lib/trialLimits'
-import { fetchAdReports } from '../lib/api'
+import { fetchAdReports, saveXtraDiscount } from '../lib/api'
 import {
   AD_VERDICT_LABEL,
   AD_VERDICT_ORDER,
@@ -17,6 +17,7 @@ import {
 } from '../lib/adsMath'
 import { loadAdsAnalysis, type Loaded, type Period } from '../lib/adsLoad'
 import { FeeTariffNote } from '../components/feeTariff'
+import { XtraDiscountSaved, XtraDiscountSuggest } from '../components/xtraDiscountSuggest'
 import { feeTariffMark } from '../lib/productFees'
 import type { AdCandidate, CandidateStatus } from '../lib/adCandidates'
 import { addMonths, formatMonth, formatNumber, formatPercent, formatRupiah, formatRupiahShort, monthEnd } from '../lib/format'
@@ -250,6 +251,13 @@ export function AdsPage({
 function Analysis({ storeId, period }: { storeId: number; period: Period }) {
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState<unknown>(null)
+  const [appliedXtra, setAppliedXtra] = useState<number | null>(null)
+  // Tombol saran selisih tarif XTRA: simpan, lalu hitung ulang tanpa menghapus hasil yang sedang tampil.
+  const applyXtraDiscount = async (pct: number) => {
+    await saveXtraDiscount(storeId, pct)
+    setData(await loadAdsAnalysis(storeId, period))
+    setAppliedXtra(pct)
+  }
   const [filter, setFilter] = useState<AdVerdict | 'semua'>('semua')
   const [view, setView] = useState<AdsView>(readAdsView)
   const chooseView = (v: AdsView) => {
@@ -291,7 +299,7 @@ function Analysis({ storeId, period }: { storeId: number; period: Period }) {
   return (
     <div className="space-y-6">
       <AdsStory analysis={a} period={period} />
-      <SummaryCard data={data} period={period} />
+      <SummaryCard data={data} period={period} onApplyXtra={applyXtraDiscount} appliedXtra={appliedXtra} />
       {data.perMonth && <PerMonthCard rows={data.perMonth} />}
 
       <div className="space-y-3">
@@ -625,7 +633,17 @@ function AdsStory({ analysis: a, period }: { analysis: AdsAnalysis; period: Peri
   )
 }
 
-function SummaryCard({ data, period }: { data: Loaded; period: Period }) {
+function SummaryCard({
+  data,
+  period,
+  onApplyXtra,
+  appliedXtra,
+}: {
+  data: Loaded
+  period: Period
+  onApplyXtra: (pct: number) => Promise<void>
+  appliedXtra: number | null
+}) {
   const a = data.analysis
   const month = fullMonthOf(period.start, period.end)
   return (
@@ -644,8 +662,13 @@ function SummaryCard({ data, period }: { data: Loaded; period: Period }) {
         <strong>{formatPercent(data.feeRate * 100)}</strong>{' '}
         {data.feeFrom ? `(dari laporan penghasilan ${data.feeFrom})` : '(perkiraan, karena laporan penghasilan belum di-upload)'}
       </p>
-      <div className="mt-2">
+      <div className="mt-2 space-y-2">
         <FeeTariffNote products={a.products} fees={data.productFees} />
+        {data.xtraDiscountSuggestion ? (
+          <XtraDiscountSuggest suggestion={data.xtraDiscountSuggestion} onApply={onApplyXtra} />
+        ) : (
+          appliedXtra !== null && <XtraDiscountSaved pct={appliedXtra} />
+        )}
       </div>
       <FeeCoverage products={a.products} />
       <dl className="tear mt-4 space-y-2 pt-3">

@@ -260,6 +260,18 @@ export async function saveStoreSettings(
   )
 }
 
+/**
+ * Simpan hanya selisih tarif Gratis Ongkir XTRA (poin persen), mis. dari tombol saran. Pengaturan lain tidak
+ * disentuh; toko yang belum punya baris pengaturan memakai bawaan untuk yang lain. Butuh SQL 20261201010000.
+ */
+export async function saveXtraDiscount(storeId: number, pct: number) {
+  check(
+    await supabase
+      .from('store_settings')
+      .upsert({ store_id: storeId, xtra_discount_pct: pct }, { onConflict: 'store_id' }),
+  )
+}
+
 // --- Kategori biaya admin ---------------------------------------------------
 
 export async function fetchFeeCategories(storeId: number): Promise<FeeCategory[]> {

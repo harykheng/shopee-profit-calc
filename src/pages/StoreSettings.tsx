@@ -1,7 +1,12 @@
 // Pengaturan hitungan per toko (halaman Akun): target untung, nasib barang retur, selisih tarif XTRA.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Card, ErrorBox, Spinner, inputClass } from '../components/ui'
-import { fetchStoreSettings, saveStoreSettings } from '../lib/api'
+import { XtraDiscountSaved, XtraDiscountSuggest } from '../components/xtraDiscountSuggest'
+import { fetchIncomeFeeLines, fetchProducts, fetchStoreSettings, saveStoreSettings, saveXtraDiscount } from '../lib/api'
+import { XTRA_CHANGE_DATE, type IncomeFeeLine } from '../lib/productFees'
+import { wibToday } from '../lib/subscription'
+import { suggestXtraDiscount } from '../lib/xtraDiscountSuggest'
+import type { Product } from '../lib/types'
 import {
   DEFAULT_SETTINGS,
   MAX_XTRA_DISCOUNT_PCT,
@@ -37,6 +42,9 @@ export function StoreSettingsCard({
   const [xtraColumn, setXtraColumn] = useState(false)
   // Kolom jenis penjual (SQL 20261201020000); sama seperti selisih XTRA.
   const [sellerColumn, setSellerColumn] = useState(false)
+  // Untuk saran selisih XTRA: pesanan sejak tarif baru di laporan penghasilan + kategori produk. Gagal = tanpa saran.
+  const [xtraData, setXtraData] = useState<{ lines: IncomeFeeLine[]; products: Product[] } | null>(null)
+  const [appliedXtra, setAppliedXtra] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -53,10 +61,33 @@ export function StoreSettingsCard({
         setSaved(v)
       })
       .catch((e) => !cancelled && setLoadError(e))
+    setXtraData(null)
+    setAppliedXtra(null)
+    // Tanggal paling awal (Non-Mall); pesanan Mall sebelum tanggalnya disaring di suggestXtraDiscount.
+    Promise.all([fetchIncomeFeeLines(storeId, XTRA_CHANGE_DATE.non_mall, wibToday()), fetchProducts(storeId)])
+      .then(([lines, products]) => !cancelled && setXtraData({ lines, products }))
+      .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [storeId])
+
+  const xtraSuggestion = useMemo(
+    () =>
+      xtraData && saved
+        ? suggestXtraDiscount({ ...xtraData, seller: saved.sellerType, currentPct: saved.xtraDiscountPct })
+        : null,
+    [xtraData, saved],
+  )
+
+  // Tombol saran: simpan selisih XTRA saja; isian lain yang belum disimpan tidak ikut.
+  const applyXtraDiscount = async (pct: number) => {
+    await saveXtraDiscount(storeId, pct)
+    setXtraColumn(true)
+    setSaved((s) => (s ? { ...s, xtraDiscountPct: pct } : s))
+    setValues((v) => (v ? { ...v, xtraDiscountPct: pct } : v))
+    setAppliedXtra(pct)
+  }
 
   const set = (patch: Partial<SettingsPercent>) => {
     setValues((v) => (v ? { ...v, ...patch } : v))
@@ -168,6 +199,11 @@ export function StoreSettingsCard({
                 disabled={readOnly}
               />
             </Field>
+            {xtraSuggestion && !readOnly ? (
+              <XtraDiscountSuggest suggestion={xtraSuggestion} onApply={applyXtraDiscount} />
+            ) : (
+              appliedXtra !== null && <XtraDiscountSaved pct={appliedXtra} recalculated={false} />
+            )}
           </div>
 
           <p className="mt-4 text-sm text-ink-3">
