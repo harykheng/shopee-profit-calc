@@ -9,7 +9,11 @@
 //   penjual), sama seperti Shopee menghitungnya; Biaya Proses Pesanan dari pesanan bertarif baru itu juga. Biaya
 //   lain (voucher penjual, ongkir, AMS, dll.) tidak ikut berubah karena tarif, jadi diambil dari semua pesanan
 //   produk itu (lebih banyak contoh, lebih stabil).
-// - Produk tanpa pesanan bertarif baru memakai tarif lamanya dan ditandai; TIDAK ditambah angka rata-rata.
+// - Produk tanpa pesanan bertarif baru, tapi kategori produknya sudah dipilih di Simulasi Harga: potongan lama
+//   dengan Gratis Ongkir XTRA lama diganti persen XTRA kategori itu (tabel Shopee − selisih tarif toko, sama dengan
+//   Simulasi). Biaya admin, proses, dan biaya lain tetap dari pesanan lama. Ditandai "(perkiraan dari kategori)".
+// - Kategori belum dipilih: tarif lama apa adanya, ditandai "(tarif baru belum terbaca)"; TIDAK ditambah angka
+//   rata-rata.
 import { MAX_PRODUCT_FEE_RATE, MIN_LINES_FOR_ACTUAL_FEE } from './adsMath'
 import { formatPercent } from './format'
 import type { SellerType } from './shopeeCategories'
@@ -41,9 +45,15 @@ export interface IncomeFeeLine {
 export interface ProductFee {
   /** Potongan total (0–1) dari harga produk. */
   rate: number
-  /** 'baru' = sudah dari pesanan bertarif baru; 'lama' = pesanan sebelum tanggal tarif baru. */
-  tariff: 'baru' | 'lama'
-  /** Persen admin & XTRA (0–1) dari harga − voucher penjual; hanya untuk tarif baru. */
+  /**
+   * 'baru' = sudah dari pesanan bertarif baru; 'kategori' = pesanan lama dengan XTRA dari kategori produk di
+   * Simulasi; 'lama' = pesanan sebelum tanggal tarif baru apa adanya.
+   */
+  tariff: 'baru' | 'kategori' | 'lama'
+  /**
+   * Persen admin & XTRA (0–1). Tarif baru: dari harga − voucher penjual pesanan bertarif baru. Kategori: admin dari
+   * pesanan lama, XTRA dari kategori. Tarif lama: null.
+   */
   adminPct: number | null
   xtraPct: number | null
   /** Jumlah pesanan bertarif baru yang dipakai. */
@@ -104,6 +114,11 @@ export function productFeesFromIncome(input: {
   periodStart: string
   periodEnd: string
   seller: SellerType
+  /**
+   * Persen XTRA baru (0–1) dari kategori produk yang dipilih di Simulasi Harga, per nama produk (laporan
+   * penghasilan); null = kategori belum dipilih. Tanpa ini semua produk tanpa pesanan baru memakai tarif lama.
+   */
+  categoryXtra?: (productName: string) => number | null
 }): ProductFees {
   const { periodStart, periodEnd, seller } = input
   const from = XTRA_CHANGE_DATE[seller]
@@ -144,8 +159,25 @@ export function productFeesFromIncome(input: {
 
     // Tarif lama: bulan periode dulu (minimal 3 pesanan), kalau kurang semua bulan yang diberikan.
     const inPeriod = totals(old.filter((l) => monthOf(l.released_date) >= periodMonth))
-    const rate = totalRate(inPeriod, MIN_LINES_FOR_ACTUAL_FEE) ?? totalRate(totals(old), MIN_LINES_FOR_ACTUAL_FEE)
+    const t = totalRate(inPeriod, MIN_LINES_FOR_ACTUAL_FEE) !== null ? inPeriod : totals(old)
+    const rate = totalRate(t, MIN_LINES_FOR_ACTUAL_FEE)
     if (rate === null) continue
+
+    // Belum ada pesanan bertarif baru: XTRA lama diganti XTRA kategori (kalau kategori sudah dipilih).
+    const catXtra = split && name ? (input.categoryXtra?.(name) ?? null) : null
+    if (catXtra !== null) {
+      const base = t.harga - t.sellerVoucher
+      const est = clamp(rate - t.xtra / t.harga + catXtra * (base / t.harga))
+      byId.set(id, {
+        rate: est,
+        tariff: 'kategori',
+        adminPct: base > 0 ? t.admin / base : null,
+        xtraPct: catXtra,
+        newLines: 0,
+        name,
+      })
+      continue
+    }
     byId.set(id, { rate, tariff: 'lama', adminPct: null, xtraPct: null, newLines: 0, name })
   }
   return { changeFrom: split ? from : null, byId }
@@ -174,12 +206,14 @@ type FeeSourceLike = { code: string; name: string; feeSource: 'aktual' | 'produk
 
 /**
  * Tanda di belakang potongan produk kalau periode menyentuh tarif baru: '' = tarif asli baru;
- * '(tarif baru belum terbaca)' = potongan asli tapi dari pesanan bertarif lama; '(perkiraan)' = bukan potongan asli.
+ * '(perkiraan dari kategori)' = pesanan lama dengan XTRA kategori; '(tarif baru belum terbaca)' = potongan asli tapi
+ * dari pesanan bertarif lama; '(perkiraan)' = bukan potongan asli.
  */
 export function feeTariffMark(p: FeeSourceLike, fees: ProductFees | null | undefined): string {
   if (!fees?.changeFrom) return ''
   if (p.feeSource !== 'aktual') return '(perkiraan)'
-  return fees.byId.get(p.code)?.tariff === 'baru' ? '' : '(tarif baru belum terbaca)'
+  const t = fees.byId.get(p.code)?.tariff
+  return t === 'baru' ? '' : t === 'kategori' ? '(perkiraan dari kategori)' : '(tarif baru belum terbaca)'
 }
 
 /** Produk yang potongannya sudah dari pesanan bertarif baru. Persen 0–1. */
@@ -193,6 +227,8 @@ export interface TariffActual {
 export interface FeeTariffSummary {
   from: string
   actual: TariffActual[]
+  /** Pesanan lama + XTRA dari kategori di Simulasi (adminPct dari pesanan lama, xtraPct dari kategori). */
+  category: TariffActual[]
   oldTariff: string[]
   estimate: string[]
 }
@@ -207,17 +243,23 @@ export const tariffPct = (n: number | null) => (n === null ? '–' : formatPerce
 export function feeTariffSummary(products: FeeSourceLike[], fees: ProductFees | null | undefined): FeeTariffSummary | null {
   if (!fees?.changeFrom || products.length === 0) return null
   const actual: TariffActual[] = []
+  const category: TariffActual[] = []
   const oldTariff: string[] = []
   const estimate: string[] = []
   for (const p of products) {
     const f = p.feeSource === 'aktual' ? fees.byId.get(p.code) : undefined
     const name = p.name.replace(/\s+/g, ' ').trim()
     if (f?.tariff === 'baru') actual.push({ name, adminPct: f.adminPct, xtraPct: f.xtraPct, newLines: f.newLines })
+    else if (f?.tariff === 'kategori') category.push({ name, adminPct: f.adminPct, xtraPct: f.xtraPct, newLines: 0 })
     else if (f) oldTariff.push(name)
     else estimate.push(name)
   }
-  return { from: fees.changeFrom, actual, oldTariff, estimate }
+  return { from: fees.changeFrom, actual, category, oldTariff, estimate }
 }
+
+/** "Asepso (admin 8,3% dari pesanan lama, XTRA 7,5% dari kategori)" */
+export const tariffCategoryText = (a: TariffActual) =>
+  `${a.name} (admin ${tariffPct(a.adminPct)} dari pesanan lama, XTRA ${tariffPct(a.xtraPct)} dari kategori)`
 
 /** "HEROCYN (admin 9%, XTRA 7,5%, 4 pesanan)" */
 export const tariffActualText = (a: TariffActual) =>
@@ -234,10 +276,18 @@ export function feeTariffLines(s: FeeTariffSummary): string[] {
   out.push(
     `  - Sudah memakai tarif asli sejak ${date}: ` + (s.actual.length > 0 ? s.actual.map(tariffActualText).join('; ') : 'belum ada') + '.',
   )
+  if (s.category.length > 0) {
+    out.push(
+      `  - Perkiraan dari kategori (belum ada pesanan sejak ${date} di laporan penghasilan; Gratis Ongkir XTRA dari ` +
+        `kategori produk di Simulasi Harga, biaya admin, proses, dan lainnya dari pesanan lama): ` +
+        `${s.category.map(tariffCategoryText).join('; ')}.`,
+    )
+  }
   if (s.oldTariff.length > 0) {
     out.push(
-      `  - Masih tarif lama, karena belum ada pesanan sejak ${date} di laporan penghasilan ` +
-        `(tarif baru belum terbaca; potongan sebenarnya bisa lebih besar): ${s.oldTariff.join('; ')}.`,
+      `  - Masih tarif lama, karena belum ada pesanan sejak ${date} di laporan penghasilan dan kategori produk belum ` +
+        `dipilih di Simulasi Harga (tarif baru belum terbaca; potongan sebenarnya bisa lebih besar): ` +
+        `${s.oldTariff.join('; ')}.`,
     )
   }
   if (s.estimate.length > 0) {

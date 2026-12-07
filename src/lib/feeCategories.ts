@@ -60,3 +60,21 @@ export function productFeeComponents(
   }
   return out
 }
+
+/**
+ * Persen XTRA (pecahan) per nama produk (kunci productKey) untuk produk yang kategori produk Shopee-nya sudah
+ * dipilih di Simulasi Harga: sama dengan angka di Simulasi (tabel − selisih tarif toko; 0 kalau tidak ikut XTRA).
+ * Produk tanpa kategori tidak ada di hasil. Variasi pertama yang punya kategori yang dipakai.
+ */
+export function productCategoryXtraRates(
+  products: Pick<Product, 'product_name' | 'xtra' | 'xtra_category' | 'xtra_large'>[],
+  xtraDiscount = 0,
+): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of products) {
+    const key = productKey(p.product_name)
+    if (out.has(key) || !findShopeeCategory(p.xtra_category)) continue
+    out.set(key, (p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p, xtraDiscount) : 0)
+  }
+  return out
+}

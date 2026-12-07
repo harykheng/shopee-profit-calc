@@ -744,7 +744,7 @@ function ProductCard({
   p: AdProductResult
   targets: Targets
   months?: MonthFigure[]
-  /** "(tarif baru belum terbaca)" / "(perkiraan)" sejak tarif XTRA baru; kosong = tarif asli. */
+  /** "(perkiraan dari kategori)" / "(tarif baru belum terbaca)" / "(perkiraan)" sejak tarif XTRA baru; kosong = tarif asli. */
   feeMark?: string
   stampDelay?: number
   tilt?: number
@@ -798,7 +798,7 @@ function ProductDetails({
   targets: Targets
   months?: MonthFigure[]
   inList?: boolean
-  /** "(tarif baru belum terbaca)" / "(perkiraan)" sejak tarif XTRA baru; kosong = tarif asli. */
+  /** "(perkiraan dari kategori)" / "(tarif baru belum terbaca)" / "(perkiraan)" sejak tarif XTRA baru; kosong = tarif asli. */
   feeMark?: string
 }) {
   return (

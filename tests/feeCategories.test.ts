@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeAds, referenceFeeComponent, type AdOrderLine } from '../src/lib/adsMath'
+import { analyzeAds, productKey, referenceFeeComponent, type AdOrderLine } from '../src/lib/adsMath'
 import { DEFAULT_XTRA_PCT } from '../src/lib/shopeeCategories'
 
 // Kategori XTRA belum dipilih = kelompok E (9%).
 const XTRA_DEFAULT = DEFAULT_XTRA_PCT / 100
-import { effectiveAdminPct, productFeeComponents } from '../src/lib/feeCategories'
+import { effectiveAdminPct, productCategoryXtraRates, productFeeComponents } from '../src/lib/feeCategories'
 import type { AdRow } from '../src/lib/parsers/ads'
 import type { FeeCategory, Product } from '../src/lib/types'
 
@@ -164,5 +164,25 @@ describe('analyzeAds: potongan per produk', () => {
     const p = byName(analyze(new Map([['serum', 0.14]])))
     expect(p.Serum.feeRate).toBeCloseTo(0.15)
     expect(p.Serum.feeSource).toBe('rata-rata') // tidak berpura-pura sudah disesuaikan
+  })
+})
+
+describe('productCategoryXtraRates', () => {
+  const p = (name: string, cat: string | null, xtra: boolean | null = true) =>
+    ({ product_name: name, xtra, xtra_category: cat, xtra_large: false }) as Pick<Product, 'product_name' | 'xtra' | 'xtra_category' | 'xtra_large'>
+
+  it('hanya produk yang kategorinya sudah dipilih; sama dengan Simulasi (tabel − selisih toko)', () => {
+    const m = productCategoryXtraRates(
+      [p('KemiriKu', 'perawatan-kecantikan-perawatan-rambut'), p('Tanpa kategori', null), p('Tidak ikut', 'perawatan-kecantikan-perawatan-rambut', false)],
+      0.015,
+    )
+    expect(m.get(productKey('KemiriKu'))).toBeCloseTo(0.075)
+    expect(m.has(productKey('Tanpa kategori'))).toBe(false)
+    expect(m.get(productKey('Tidak ikut'))).toBe(0)
+  })
+
+  it('variasi pertama yang punya kategori yang dipakai', () => {
+    const m = productCategoryXtraRates([p('A', null), p('A', 'perawatan-kecantikan-perawatan-rambut')])
+    expect(m.get(productKey('A'))).toBeCloseTo(0.09)
   })
 })

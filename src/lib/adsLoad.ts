@@ -20,7 +20,7 @@ import {
   type Targets,
 } from './adsMath'
 import { findAdCandidates, type AdCandidates } from './adCandidates'
-import { productFeeComponents } from './feeCategories'
+import { productCategoryXtraRates, productFeeComponents } from './feeCategories'
 import { addMonths, formatMonth, monthEnd, wibDay } from './format'
 import type { AdsParseResult } from './parsers/ads'
 import { resolveSettings, targetsOf } from './storeSettings'
@@ -51,7 +51,7 @@ export interface Loaded {
   candidates: AdCandidates
   /**
    * Potongan asli per ID Produk, tarif sebelum/sejak tarif Gratis Ongkir XTRA baru dipisah (lihat productFees.ts).
-   * Dipakai untuk tanda "(tarif baru belum terbaca)" / "(perkiraan)" dan daftar di "Penting dibaca dulu".
+   * Dipakai untuk tanda "(perkiraan dari kategori)" / "(tarif baru belum terbaca)" / "(perkiraan)" dan daftar di "Penting dibaca dulu".
    */
   productFees: ProductFees
 }
@@ -167,8 +167,11 @@ function computeAdsAnalysis(
   const rate = feeRate ?? DEFAULT_FEE_RATE
   const orders = items.map(toLine)
   // Potongan asli per produk dari laporan penghasilan; tarif XTRA lama & baru dipisah, tanpa tambahan rata-rata.
+  // Produk tanpa pesanan bertarif baru: XTRA dari kategori yang dipilih di Simulasi Harga (kalau sudah dipilih).
+  const xtraByName = productCategoryXtraRates(products, settings.xtraDiscount)
+  const categoryXtra = (name: string) => xtraByName.get(productKey(name)) ?? null
   const feesFor = (s: string, e: string, lines: typeof productIncome) =>
-    productFeesFromIncome({ lines, periodStart: s, periodEnd: e, seller: settings.sellerType })
+    productFeesFromIncome({ lines, periodStart: s, periodEnd: e, seller: settings.sellerType, categoryXtra })
   const productFees = feesFor(start, end, productIncome)
   const actualFees = feeRatesOf(productFees)
 

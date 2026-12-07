@@ -376,7 +376,7 @@ baru atau mengganti target ROAS.
   sudah memakai tarif baru** (mis. "2 dari 16 produk sudah memakai tarif Gratis Ongkir XTRA baru"), atau "belum
   terbaca" kalau laporan penghasilan yang di-upload belum berisi pesanan sejak 1 Des. Kotaknya mulai **tertutup**;
   tekan judulnya untuk membuka apa yang harus dilakukan dan daftar produk per kelompok: tarif baru (dengan persen
-  admin & XTRA), tarif lama, dan perkiraan (lihat "Dari mana angka-angkanya?" di bawah). Tekan lagi untuk menutup.
+  admin & XTRA), perkiraan dari kategori, tarif lama, dan perkiraan (lihat "Dari mana angka-angkanya?" di bawah). Tekan lagi untuk menutup.
   File .md menulis daftar yang sama.
 - **Export pesanan disimpan** seperti di halaman Upload (nanti dipakai juga untuk Rekap; upload ulang
   tidak membuat dobel), jadi tidak perlu bolak-balik ke halaman Upload. Dengan pesanan, aplikasi tahu
@@ -572,13 +572,20 @@ melihat atau mengeklik produkmu. Mulai dengan budget kecil, lalu lihat hasilnya 
   di laporan penghasilan dipakai sendiri (cukup **1 pesanan**). Biaya admin dan Gratis Ongkir XTRA dihitung
   sebagai persen dari **harga produk − voucher/diskon yang kamu tanggung**, sama seperti Shopee; biaya proses
   pesanan dari pesanan itu juga; biaya lain (voucher, ongkir, AMS) dari semua pesanan produk itu.
-  Contoh HEROCYN: admin 9% + Rp1.250 per pesanan (±1,9% di harga Rp65.000) + XTRA 4,5% = potongan ±15,4%.
-  Produk yang **belum punya pesanan sejak 1 Des** di laporan penghasilan memakai tarif lamanya dan ditandai
-  **"(tarif baru belum terbaca)"**: potongan sebenarnya bisa lebih besar, tapi aplikasi **tidak menambah angka
-  rata-rata**. Upload laporan penghasilan terbaru supaya tarif barunya terbaca. Produk tanpa potongan asli
-  ditandai **"(perkiraan)"**. Kotak "Tarif Gratis Ongkir XTRA baru" di halaman Iklan dan Cek cepat (dan file .md)
-  menyebut produk mana yang sudah tarif asli, mana yang masih tarif lama, dan mana yang perkiraan, lengkap
-  dengan persen admin & XTRA asli tiap produk.
+  Contoh: admin 9% + Rp1.250 per pesanan (±1,9% di harga Rp67.000) + XTRA 7,5% = potongan ±18,4%.
+  Produk yang **belum punya pesanan sejak 1 Des** di laporan penghasilan:
+  - **Kategori produknya sudah dipilih di Simulasi Harga**: potongan dari pesanan lamanya, tapi Gratis Ongkir
+    XTRA lama diganti **persen XTRA kategori itu** (angka yang sama dengan di Simulasi, sudah dikurangi selisih
+    tarif tokomu di Pengaturan hitungan). Biaya admin, biaya proses, dan biaya lain tetap dari pesanan lama.
+    Ditandai **"(perkiraan dari kategori)"**.
+  - **Kategori belum dipilih**: tarif lamanya apa adanya, ditandai **"(tarif baru belum terbaca)"**. Potongan
+    sebenarnya bisa lebih besar, tapi aplikasi **tidak menambah angka rata-rata**. Pilih kategorinya di Simulasi
+    Harga supaya XTRA barunya ikut dihitung.
+  Begitu ada pesanan sejak 1 Des di laporan penghasilan, tarif asli itu yang dipakai, apa pun kategorinya. Upload
+  laporan penghasilan terbaru supaya tarif aslinya terbaca. Produk tanpa potongan asli sama sekali ditandai
+  **"(perkiraan)"**. Kotak "Tarif Gratis Ongkir XTRA baru" di halaman Iklan dan Cek cepat (dan file .md) menyebut
+  produk mana yang sudah tarif asli, mana yang perkiraan dari kategori, mana yang masih tarif lama, dan mana yang
+  perkiraan, lengkap dengan persen admin & XTRA tiap produk.
 - **Harga jual** diambil dari export pesanan (rata-rata harga yang benar-benar terjual).
 - **HPP** dari halaman HPP (rata-rata variasi, ditimbang sesuai jumlah terjual).
 - **Target untung 5%** setelah iklan dan **target harga 20%** bisa diubah oleh pengelola aplikasi
