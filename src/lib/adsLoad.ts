@@ -4,15 +4,13 @@ import {
   fetchAdRows,
   fetchFeeCategories,
   fetchIncomeDays,
-  fetchIncomeProductMonthly,
+  fetchIncomeFeeLines,
   fetchItemsCreatedBetween,
   fetchProducts,
   fetchStoreSettings,
 } from './api'
 import {
   DEFAULT_FEE_RATE,
-  MAX_PRODUCT_FEE_RATE,
-  actualFeeRates,
   analyzeAds,
   feeRateFromIncome,
   fullMonthAdsPeriod,
@@ -22,12 +20,12 @@ import {
   type Targets,
 } from './adsMath'
 import { findAdCandidates, type AdCandidates } from './adCandidates'
-import { DEFAULT_XTRA, productFeeComponents, productXtraRate } from './feeCategories'
+import { productFeeComponents } from './feeCategories'
 import { addMonths, formatMonth, monthEnd, wibDay } from './format'
 import type { AdsParseResult } from './parsers/ads'
 import { resolveSettings, targetsOf } from './storeSettings'
 import type { AdReport } from './types'
-import { xtraChangeAdjustment, type XtraChangeAdjustment } from './xtraChange'
+import { feeRatesOf, productFeesFromIncome, productIdsByName, type ProductFees } from './productFees'
 
 export interface Period {
   key: string
@@ -51,8 +49,11 @@ export interface Loaded {
   perMonth?: { month: string; analysis: AdsAnalysis }[]
   /** Produk terjual yang belum diiklankan, dinilai apakah untungnya cukup untuk diiklankan. */
   candidates: AdCandidates
-  /** Penyesuaian potongan karena tarif XTRA baru (lihat xtraChange.ts); null = tidak disesuaikan. */
-  xtraChange: XtraChangeAdjustment | null
+  /**
+   * Potongan asli per ID Produk, tarif sebelum/sejak tarif Gratis Ongkir XTRA baru dipisah (lihat productFees.ts).
+   * Dipakai untuk tanda "(tarif baru belum terbaca)" / "(perkiraan)" dan daftar di "Penting dibaca dulu".
+   */
+  productFees: ProductFees
 }
 
 /** Muat & hitung analisis iklan satu periode tersimpan (dipakai halaman Iklan dan bab Iklan di Rekap). */
@@ -78,8 +79,8 @@ export interface AdsContext {
   incomeDays: Awaited<ReturnType<typeof fetchIncomeDays>>
   categories: Awaited<ReturnType<typeof fetchFeeCategories>>
   settingsRow: Awaited<ReturnType<typeof fetchStoreSettings>> | null
-  /** Potongan asli per ID Produk per bulan (Excel "Sudah Dilepas"): bulan periode + 3 bulan sebelumnya. */
-  productIncome: Awaited<ReturnType<typeof fetchIncomeProductMonthly>>
+  /** Baris laporan penghasilan Excel "Sudah Dilepas" per produk per pesanan: bulan periode + 3 bulan sebelumnya. */
+  productIncome: Awaited<ReturnType<typeof fetchIncomeFeeLines>>
 }
 
 export async function loadAdsContext(storeId: number, start: string, end: string): Promise<AdsContext> {
@@ -94,7 +95,7 @@ export async function loadAdsContext(storeId: number, start: string, end: string
     // Belum ada pengaturan / SQL 20261015 belum dijalankan: target bawaan.
     fetchStoreSettings(storeId).catch(() => null),
     // Kosong kalau Excel "Sudah Dilepas" belum di-upload / SQL 20261021 belum dijalankan.
-    fetchIncomeProductMonthly(storeId, addMonths(monthStart, -3), lastMonth),
+    fetchIncomeFeeLines(storeId, addMonths(monthStart, -3), monthEnd(lastMonth)),
   ])
   return { start, end, items, products, incomeDays, categories, settingsRow, productIncome }
 }
@@ -136,12 +137,10 @@ function computeAdsAnalysis(
   const inPeriod = incomeDays.filter((d) => d.released_date >= monthStart)
   let feeRate = feeRateFromIncome(inPeriod)
   let feeFrom: string | null = null
-  let basisDays = inPeriod
   if (feeRate !== null) {
     feeFrom = monthStart === lastMonth ? formatMonth(monthStart) : `${formatMonth(monthStart)} – ${formatMonth(lastMonth)}`
   } else {
     feeRate = feeRateFromIncome(incomeDays)
-    basisDays = incomeDays
     if (feeRate !== null) feeFrom = '3 bulan sebelumnya'
   }
 
@@ -165,43 +164,13 @@ function computeAdsAnalysis(
     subtotal: Number(i.subtotal),
     hpp: i.hpp_snapshot !== null ? Number(i.hpp_snapshot) : (hppBySku.get(i.sku) ?? null),
   })
-  const baseRate = feeRate ?? DEFAULT_FEE_RATE
-  const baseActualFees = actualFeeRates(productIncome, monthStart)
+  const rate = feeRate ?? DEFAULT_FEE_RATE
   const orders = items.map(toLine)
-
-  // Tarif XTRA baru (1 Des 2026 / 1 Jan 2027): laporan dasar potongan bisa masih bertarif lama, jadi ditambah.
-  const newRates = new Map<string, number>()
-  for (const p of products) {
-    const key = productKey(p.product_name)
-    if (!newRates.has(key)) newRates.set(key, (p.xtra ?? DEFAULT_XTRA) ? productXtraRate(p, settings.xtraDiscount) : 0)
-  }
-  const salesOf = (lines: typeof orders) => {
-    const out = new Map<string, number>()
-    for (const l of lines) {
-      if (l.status_group === 'batal') continue
-      const k = productKey(l.product_name)
-      out.set(k, (out.get(k) ?? 0) + l.subtotal)
-    }
-    return out
-  }
-  // ID Produk → nama, untuk menambah potongan asli per Kode Produk.
-  const nameById = new Map<string, string>()
-  for (const r of productIncome) if (r.product_name && !nameById.has(r.product_id)) nameById.set(r.product_id, productKey(r.product_name))
-  const adjust = (s: string, e: string, lines: typeof orders, actual: Map<string, number>) => {
-    const change =
-      feeRate === null
-        ? null
-        : xtraChangeAdjustment({ start: s, end: e, seller: settings.sellerType, basisDays, newRates, sales: salesOf(lines) })
-    if (!change) return { change, rate: baseRate, actual }
-    const adjusted = new Map<string, number>()
-    for (const [id, r] of actual) {
-      const key = nameById.get(id)
-      const up = key !== undefined && newRates.has(key) ? newRates.get(key)! * change.factor : change.storeUplift
-      adjusted.set(id, Math.min(r + up, MAX_PRODUCT_FEE_RATE))
-    }
-    return { change, rate: baseRate + change.storeUplift, actual: adjusted }
-  }
-  const { change: xtraChange, rate, actual: actualFees } = adjust(start, end, orders, baseActualFees)
+  // Potongan asli per produk dari laporan penghasilan; tarif XTRA lama & baru dipisah, tanpa tambahan rata-rata.
+  const feesFor = (s: string, e: string, lines: typeof productIncome) =>
+    productFeesFromIncome({ lines, periodStart: s, periodEnd: e, seller: settings.sellerType })
+  const productFees = feesFor(start, end, productIncome)
+  const actualFees = feeRatesOf(productFees)
 
   const analysis = analyzeAds({
     reports,
@@ -221,13 +190,11 @@ function computeAdsAnalysis(
           const monthOrders = items
             .filter((i) => i.created_at && wibDay(i.created_at).slice(0, 7) === m.slice(0, 7))
             .map(toLine)
-          const fees = adjust(
-            m,
-            monthEnd(m),
-            monthOrders,
-            actualFeeRates(
-              productIncome.filter((r) => r.month >= addMonths(m, -3) && r.month <= m),
+          const fees = feeRatesOf(
+            feesFor(
               m,
+              monthEnd(m),
+              productIncome.filter((r) => r.released_date >= addMonths(m, -3) && r.released_date <= monthEnd(m)),
             ),
           )
           return {
@@ -235,32 +202,27 @@ function computeAdsAnalysis(
             analysis: analyzeAds({
               reports: reports.filter((r) => r.period === `${m}|${monthEnd(m)}`),
               orders: monthOrders,
-              feeRate: fees.rate,
+              feeRate: rate,
               fallbackHpp,
               fallbackVariants,
               feeComponents,
               targets,
-              actualFees: fees.actual,
+              actualFees: fees,
             }),
           }
         })
       : undefined
   // ID Produk per nama (dari laporan penghasilan) supaya produk tanpa iklan juga memakai potongan aslinya.
-  const idLines = new Map<string, { id: string; lines: number }>()
-  for (const r of productIncome) {
-    const k = productKey(r.product_name ?? '')
-    if (!k || (idLines.get(k)?.lines ?? -1) >= Number(r.lines)) continue
-    idLines.set(k, { id: r.product_id, lines: Number(r.lines) })
-  }
+  const productIds = productIdsByName(productIncome, productKey)
   const candidates = findAdCandidates({
     orders,
     analysis,
     feeRate: rate,
     feeComponents,
     actualFees,
-    productIds: new Map([...idLines].map(([k, v]) => [k, v.id])),
+    productIds,
     targets,
   })
-  return { targets, analysis, feeRate: rate, feeFrom, hasOrders: items.length > 0, perMonth, candidates, xtraChange }
+  return { targets, analysis, feeRate: rate, feeFrom, hasOrders: items.length > 0, perMonth, candidates, productFees }
 }
 

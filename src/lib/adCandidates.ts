@@ -82,7 +82,7 @@ export function findAdCandidates(input: {
   feeRate: number
   /** Porsi admin + XTRA per nama produk (sama dengan analyzeAds). */
   feeComponents?: Map<string, number>
-  /** Potongan asli per ID Produk (actualFeeRates). */
+  /** Potongan asli per ID Produk (productFeesFromIncome). */
   actualFees?: Map<string, number>
   /** ID Produk per kunci nama produk (productKey), dari laporan penghasilan. */
   productIds?: Map<string, string>

@@ -211,37 +211,6 @@ export const MAX_PRODUCT_FEE_RATE = 0.9
 export const MIN_LINES_FOR_ACTUAL_FEE = 3
 
 /**
- * Potongan Shopee asli (0–1) per ID Produk (= Kode Produk di data iklan), dari laporan Excel "Sudah Dilepas".
- * Pakai bulan periode iklan; kalau di periode itu produknya kurang dari MIN_LINES_FOR_ACTUAL_FEE pesanan,
- * pakai semua bulan yang diberikan (biasanya ditambah 3 bulan sebelumnya). Masih kurang = tidak ada di hasil.
- */
-export function actualFeeRates(
-  rows: { month: string; product_id: string; lines: number; harga_produk: number; total_income: number }[],
-  periodFrom: string,
-): Map<string, number> {
-  const sum = (list: typeof rows) => {
-    const out = new Map<string, { lines: number; harga: number; income: number }>()
-    for (const r of list) {
-      const e = out.get(r.product_id) ?? { lines: 0, harga: 0, income: 0 }
-      e.lines += Number(r.lines)
-      e.harga += Number(r.harga_produk)
-      e.income += Number(r.total_income)
-      out.set(r.product_id, e)
-    }
-    return out
-  }
-  const inPeriod = sum(rows.filter((r) => r.month >= periodFrom))
-  const all = sum(rows)
-  const rates = new Map<string, number>()
-  for (const [id, total] of all) {
-    const e = (inPeriod.get(id)?.lines ?? 0) >= MIN_LINES_FOR_ACTUAL_FEE ? inPeriod.get(id)! : total
-    if (e.lines < MIN_LINES_FOR_ACTUAL_FEE || e.harga <= 0) continue
-    rates.set(id, Math.min(Math.max(1 - e.income / e.harga, 0), MAX_PRODUCT_FEE_RATE))
-  }
-  return rates
-}
-
-/**
  * Porsi potongan (admin + XTRA, 0–1) yang dipakai sebagai pembanding: rata-rata produk yang sudah
  * diketahui, ditimbang nilai penjualannya di periode ini. Itulah porsi yang "tertanam" di potongan
  * rata-rata toko, jadi selisih tiap produk terhadapnya yang menggeser potongan produk itu.
@@ -339,7 +308,7 @@ export function analyzeAds(input: {
   targets?: Targets
   /** HPP sementara per nama listing (Cek cepat), dipakai hanya kalau HPP dari pesanan/produk kosong. */
   tempHpp?: Map<string, number>
-  /** Potongan asli per Kode Produk (lihat actualFeeRates). Kalau ada, menggantikan feeRate + feeComponents. */
+  /** Potongan asli per Kode Produk (lihat productFeesFromIncome). Kalau ada, menggantikan feeRate + feeComponents. */
   actualFees?: Map<string, number>
 }): AdsAnalysis {
   const { reports, orders, feeRate } = input

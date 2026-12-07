@@ -257,7 +257,7 @@ export function RecapPage({
                           hasOrders: r.loaded.hasOrders,
                           perMonth: r.loaded.perMonth,
                           candidates: r.loaded.candidates,
-                          xtraChange: r.loaded.xtraChange,
+                          productFees: r.loaded.productFees,
                         },
                   )
                   .catch((): RecapAdsExport => ({ kind: 'error' }))
