@@ -38,6 +38,37 @@ export const REQUIRED_ORDER_COLUMNS: OrderColumnKey[] = [
   'completedAt',
 ]
 
+/**
+ * Kolom tambahan yang hanya dibaca di Cek cepat untuk bagian "Pembatalan & retur" dan "Voucher & diskon" di file .md
+ * (src/lib/parsers/orderInsights.ts). TIDAK disimpan ke database. Metode Pembayaran hanya dijumlah per metode
+ * (keputusan pemilik 7 Des 2026); kolom data pribadi pembeli (BUYER_PRIVATE_COLUMNS) tetap tidak dibaca.
+ */
+export const ORDER_INSIGHT_COLUMNS = {
+  cancelReason: ['Alasan Pembatalan'],
+  shipBy: ['Pesanan Harus Dikirimkan Sebelum (Menghindari keterlambatan)', 'Pesanan Harus Dikirimkan Sebelum'],
+  payment: ['Metode Pembayaran'],
+} as const
+
+/**
+ * Voucher & diskon di export pesanan. `level`: 'baris' = nilai per produk (dijumlah); 'pesanan' = nilai satu
+ * pesanan yang ditulis ulang di tiap baris produknya (diambil sekali; kalau isinya beda antar baris, dijumlah).
+ * `by`: siapa yang menanggung (yang ditanggung penjual mengurangi untung).
+ */
+export const ORDER_DISCOUNT_COLUMNS = [
+  { key: 'voucherSeller', header: 'Voucher Ditanggung Penjual', label: 'Voucher Ditanggung Penjual', level: 'pesanan', by: 'penjual' },
+  { key: 'voucherShopee', header: 'Voucher Ditanggung Shopee', label: 'Voucher Ditanggung Shopee', level: 'pesanan', by: 'shopee' },
+  { key: 'discountSeller', header: 'Diskon Dari Penjual', label: 'Diskon Dari Penjual', level: 'baris', by: 'penjual' },
+  { key: 'discountShopee', header: 'Diskon Dari Shopee', label: 'Diskon Dari Shopee', level: 'baris', by: 'shopee' },
+  { key: 'bundleSeller', header: 'Paket Diskon (Diskon dari Penjual)', label: 'Paket Diskon (dari penjual)', level: 'pesanan', by: 'penjual' },
+  { key: 'bundleShopee', header: 'Paket Diskon (Diskon dari Shopee)', label: 'Paket Diskon (dari Shopee)', level: 'pesanan', by: 'shopee' },
+  { key: 'coins', header: 'Potongan Koin Shopee', label: 'Potongan Koin Shopee', level: 'pesanan', by: 'shopee' },
+  // Export pesanan tidak menyebut siapa yang menanggung cashback koin; laporan penghasilan punya kolom
+  // "Cashback Koin disponsori Penjual" kalau itu dari penjual.
+  { key: 'cashback', header: 'Cashback Koin', label: 'Cashback Koin', level: 'pesanan', by: 'cek' },
+] as const
+
+export type OrderDiscountKey = (typeof ORDER_DISCOUNT_COLUMNS)[number]['key']
+
 /** Status pesanan selesai. Hanya item ini yang dihitung modal & profitnya. */
 export const COMPLETED_STATUSES = ['Selesai']
 

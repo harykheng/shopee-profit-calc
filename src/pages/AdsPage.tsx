@@ -16,7 +16,8 @@ import {
   type Targets,
 } from '../lib/adsMath'
 import { loadAdsAnalysis, type Loaded, type Period } from '../lib/adsLoad'
-import { xtraChangeNote } from '../lib/xtraChange'
+import { FeeTariffNote } from '../components/feeTariff'
+import { feeTariffMark } from '../lib/productFees'
 import type { AdCandidate, CandidateStatus } from '../lib/adCandidates'
 import { addMonths, formatMonth, formatNumber, formatPercent, formatRupiah, formatRupiahShort, monthEnd } from '../lib/format'
 import { formatPeriod, periodKey } from '../components/adsUpload'
@@ -358,6 +359,7 @@ function Analysis({ storeId, period }: { storeId: number; period: Period }) {
           products={shown}
           targets={data.targets}
           monthsOf={data.perMonth ? (code) => productMonths.get(code) ?? [] : undefined}
+          feeMarkOf={(p) => feeTariffMark(p, data.productFees)}
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -367,6 +369,7 @@ function Analysis({ storeId, period }: { storeId: number; period: Period }) {
               p={p}
               targets={data.targets}
               months={data.perMonth ? (productMonths.get(p.code) ?? []) : undefined}
+              feeMark={feeTariffMark(p, data.productFees)}
               stampDelay={Math.min(i, 8) * 60}
               tilt={i % 2 ? 3 : -3}
             />
@@ -641,7 +644,9 @@ function SummaryCard({ data, period }: { data: Loaded; period: Period }) {
         <strong>{formatPercent(data.feeRate * 100)}</strong>{' '}
         {data.feeFrom ? `(dari laporan penghasilan ${data.feeFrom})` : '(perkiraan, karena laporan penghasilan belum di-upload)'}
       </p>
-      {data.xtraChange && <p className="mt-1 text-sm text-ink-2">{xtraChangeNote(data.xtraChange)}</p>}
+      <div className="mt-2">
+        <FeeTariffNote products={a.products} fees={data.productFees} />
+      </div>
       <FeeCoverage products={a.products} />
       <dl className="tear mt-4 space-y-2 pt-3">
         <Line label="Biaya iklan" value={formatRupiah(a.totalSpend)} strong />
@@ -732,12 +737,15 @@ function ProductCard({
   p,
   targets,
   months,
+  feeMark = '',
   stampDelay = 0,
   tilt = -3,
 }: {
   p: AdProductResult
   targets: Targets
   months?: MonthFigure[]
+  /** "(tarif baru belum terbaca)" / "(perkiraan)" sejak tarif XTRA baru; kosong = tarif asli. */
+  feeMark?: string
   stampDelay?: number
   tilt?: number
 }) {
@@ -759,7 +767,7 @@ function ProductCard({
         <Mini label="ROAS nyata" value={formatRoas(p.realRoas)} detail={roasDetail(p)} />
       </div>
 
-      <ProductDetails p={p} targets={targets} months={months} />
+      <ProductDetails p={p} targets={targets} months={months} feeMark={feeMark} />
     </article>
   )
 }
@@ -784,11 +792,14 @@ function ProductDetails({
   targets,
   months,
   inList = false,
+  feeMark = '',
 }: {
   p: AdProductResult
   targets: Targets
   months?: MonthFigure[]
   inList?: boolean
+  /** "(tarif baru belum terbaca)" / "(perkiraan)" sejak tarif XTRA baru; kosong = tarif asli. */
+  feeMark?: string
 }) {
   return (
     <>
@@ -852,6 +863,7 @@ function ProductDetails({
             : p.feeSource === 'produk'
               ? 'disesuaikan admin produk ini'
               : 'rata-rata toko'}
+          {feeMark && ` ${feeMark}`}
         </p>
       )}
 
@@ -953,10 +965,12 @@ function ProductList({
   products,
   targets,
   monthsOf,
+  feeMarkOf,
 }: {
   products: AdProductResult[]
   targets: Targets
   monthsOf?: (code: string) => MonthFigure[]
+  feeMarkOf?: (p: AdProductResult) => string
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set())
   const toggle = (code: string) =>
@@ -1018,7 +1032,7 @@ function ProductList({
               </button>
               {isOpen && (
                 <div className="flex flex-col px-5 pb-5 sm:px-6 lg:pl-6 lg:pr-[calc(1.5rem+1.25rem+1rem)]">
-                  <ProductDetails p={p} targets={targets} months={monthsOf?.(p.code)} inList />
+                  <ProductDetails p={p} targets={targets} months={monthsOf?.(p.code)} feeMark={feeMarkOf?.(p)} inList />
                 </div>
               )}
             </li>

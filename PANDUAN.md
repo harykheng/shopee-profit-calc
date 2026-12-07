@@ -372,9 +372,9 @@ baru atau mengganti target ROAS.
 
 - **Data iklan tidak disimpan.** Hasilnya hilang saat halaman ditutup. HPP, potongan, dan target untung
   diambil dari data toko yang sudah ada.
-- **Sejak tarif Gratis Ongkir XTRA baru (1 Des 2026)** potongannya otomatis ditambah. Muncul kotak
-  **"Potongan Shopee disesuaikan tarif XTRA baru"**, dan file .md juga menyebutnya (lihat "Dari mana
-  angka-angkanya?" di bawah). Di mode **Batas modal**, isian awal kolom potongan sudah termasuk tambahan ini.
+- **Sejak tarif Gratis Ongkir XTRA baru (1 Des 2026)** muncul kotak **"Tarif Gratis Ongkir XTRA baru"**: produk
+  mana yang potongannya sudah dari pesanan bertarif baru, mana yang masih tarif lama, dan mana yang perkiraan
+  (lihat "Dari mana angka-angkanya?" di bawah). File .md menulis daftar yang sama.
 - **Export pesanan disimpan** seperti di halaman Upload (nanti dipakai juga untuk Rekap; upload ulang
   tidak membuat dobel), jadi tidak perlu bolak-balik ke halaman Upload. Dengan pesanan, aplikasi tahu
   **variasi mana yang terjual** dan pesanan batal ikut dikurangi.
@@ -431,6 +431,21 @@ Cek cepat pilih **Batas modal (toko lain)**, lalu pilih file **data iklan (.csv)
 **Bertanya lebih dalam ke Claude.** Di bawah daftar produk ada tombol **Download untuk Claude (.md)**.
 File itu berisi ringkasan dan dua tabel per produk (hasil iklan: biaya, klik, ROAS, label; lalu untung & target ROAS: HPP, potongan, untung), cara
 membaca tiap angka, peringatan bahwa data beberapa hari belum lengkap, dan beberapa pertanyaan pembuka.
+
+Kalau **export pesanan dipilih di Cek cepat** (bersama data iklan, atau lewat tombol Pilih/Perbarui pesanan), file
+.md juga berisi dua bagian, dihitung per pesanan (No. Pesanan) yang dibuat di periode iklan:
+- **Pembatalan & retur**: jumlah pesanan, batal, retur, dan nilainya; penyebab batal per kelompok (**oleh
+  penjual**, mis. telat kirim atau produk habis; **oleh pembeli**; **otomatis oleh sistem**, mis. belum dibayar);
+  daftar pesanan yang batal karena penjual (bisa dicegah) dengan batas kirimnya; barang yang diretur; batal per
+  produk; dan jumlah pesanan & batal per **metode pembayaran** (COD, SPayLater, ShopeePay, …).
+- **Voucher & diskon**: total tiap sumber (voucher/diskon/paket diskon dari penjual atau Shopee, koin) dan
+  persennya dari Subtotal Pesanan, plus voucher per produk. Kalau ada **voucher ditanggung penjual**, file
+  menandainya karena itu mengurangi untung. Voucher yang ditulis ulang di tiap baris produk satu pesanan dihitung
+  sekali.
+
+Bagian ini dibaca dari file yang kamu pilih saat itu dan **tidak disimpan**. Metode pembayaran hanya dijumlah
+per metode; nama, alamat, no. HP, dan username pembeli tidak dibaca. Kalau export pesanan tidak dipilih di Cek
+cepat, file menulis bahwa bagian ini tidak tersedia.
 Lampirkan file itu di chat Claude, lalu tanyakan apa saja, misalnya produk mana yang perlu diubah target
 ROAS-nya.
 
@@ -550,15 +565,17 @@ melihat atau mengeklik produkmu. Mulai dengan budget kecil, lalu lihat hasilnya 
   tetap cocok dengan uang yang benar-benar cair. Produk yang belum diisi memakai rata-rata toko.
   Kartu produk menulis "disesuaikan admin produk ini" atau "rata-rata toko".
 - **Tarif Gratis Ongkir XTRA baru** (mulai **1 Desember 2026**; Shopee Mall mulai **1 Januari 2027**).
-  Laporan penghasilan yang dipakai di atas berisi uang yang **sudah cair**, jadi beberapa minggu setelah
-  tanggal itu isinya masih pesanan bertarif lama, dan potongannya terlalu kecil. Untuk periode iklan sejak
-  tanggal itu, aplikasi menambah potongan sendiri. Caranya: tarif XTRA di laporanmu dibandingkan dengan
-  tarif baru produkmu (kategori produk Shopee, dikurangi selisih tarif toko di Pengaturan hitungan), lalu
-  selisihnya ditambahkan. Produk bertarif XTRA tinggi naik lebih banyak, dan produk tanpa XTRA tidak naik.
-  Di halaman Iklan, Cek cepat, dan file .md muncul keterangan **"Potongan sudah ditambah ±…%"**. Makin
-  banyak pesanan bertarif baru yang cair, makin kecil tambahannya. Kalau laporan dasarnya sudah bertarif
-  baru, tambahan ini hilang sendiri. Supaya tepat, pilih **kategori produk** di Simulasi Harga dan isi
-  **selisih tarif XTRA** tokomu. Kalau belum diisi, tambahannya bisa sedikit terlalu besar.
+  Untuk periode iklan sejak tanggal itu, potongan asli tiap produk dipisah: pesanan yang **dibuat sejak 1 Des**
+  di laporan penghasilan dipakai sendiri (cukup **1 pesanan**). Biaya admin dan Gratis Ongkir XTRA dihitung
+  sebagai persen dari **harga produk − voucher/diskon yang kamu tanggung**, sama seperti Shopee; biaya proses
+  pesanan dari pesanan itu juga; biaya lain (voucher, ongkir, AMS) dari semua pesanan produk itu.
+  Contoh HEROCYN: admin 9% + Rp1.250 per pesanan (±1,9% di harga Rp65.000) + XTRA 4,5% = potongan ±15,4%.
+  Produk yang **belum punya pesanan sejak 1 Des** di laporan penghasilan memakai tarif lamanya dan ditandai
+  **"(tarif baru belum terbaca)"**: potongan sebenarnya bisa lebih besar, tapi aplikasi **tidak menambah angka
+  rata-rata**. Upload laporan penghasilan terbaru supaya tarif barunya terbaca. Produk tanpa potongan asli
+  ditandai **"(perkiraan)"**. Kotak "Tarif Gratis Ongkir XTRA baru" di halaman Iklan dan Cek cepat (dan file .md)
+  menyebut produk mana yang sudah tarif asli, mana yang masih tarif lama, dan mana yang perkiraan, lengkap
+  dengan persen admin & XTRA asli tiap produk.
 - **Harga jual** diambil dari export pesanan (rata-rata harga yang benar-benar terjual).
 - **HPP** dari halaman HPP (rata-rata variasi, ditimbang sesuai jumlah terjual).
 - **Target untung 5%** setelah iklan dan **target harga 20%** bisa diubah oleh pengelola aplikasi

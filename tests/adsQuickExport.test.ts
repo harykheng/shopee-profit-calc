@@ -152,16 +152,29 @@ describe('buildQuickExport', () => {
     expect(single).not.toContain('ROAS nyata sebelumnya')
   })
 
-  it('menyebut penyesuaian tarif XTRA baru kalau ada', () => {
-    const xtraChange = { from: '2026-12-01', basisXtra: 0.04, newXtra: 0.075, periodShare: 1, storeUplift: 0.035, factor: 0.035 / 0.075 }
+  it('menyebut produk bertarif XTRA asli, tarif lama, dan perkiraan sejak 1 Des', () => {
+    const asli = product({ ...dot, feeSource: 'aktual' })
+    const lama = product({ ...dot, code: '200', name: 'Sabun Lama', feeSource: 'aktual' })
+    const kira = product({ ...dot, code: '300', name: 'Sabun Kira', feeSource: 'rata-rata' })
+    const productFees = {
+      changeFrom: '2026-12-01',
+      byId: new Map([
+        ['D1', { rate: 0.154, tariff: 'baru' as const, adminPct: 0.09, xtraPct: 0.045, newLines: 2, name: dot.name }],
+        ['200', { rate: 0.12, tariff: 'lama' as const, adminPct: null, xtraPct: null, newLines: 0, name: 'Sabun Lama' }],
+      ]),
+    }
     const text = buildQuickExport({
       storeName: 'T',
       createdAt: '2026-12-08',
-      periods: [{ ...period('2026-12-01', '2026-12-07', [dot]), xtraChange }],
+      periods: [{ ...period('2026-11-29', '2026-12-06', [asli, lama, kira]), productFees }],
     })
-    expect(text).toContain('Potongan Shopee disesuaikan tarif baru.')
-    expect(text).toContain('±3,5%')
-    expect(md).not.toContain('disesuaikan tarif baru')
+    expect(text).toContain('Tarif Gratis Ongkir XTRA baru mulai 1 Des 2026')
+    expect(text).toContain('Sudah memakai tarif asli sejak 1 Des 2026: Dot | bayi baru (admin 9%, XTRA 4,5%, 2 pesanan)')
+    expect(text).toContain('tarif baru belum terbaca; potongan sebenarnya bisa lebih besar): Sabun Lama.')
+    expect(text).toContain('pakai rata-rata toko): Sabun Kira.')
+    expect(text).toContain('(asli produk ini) (tarif baru belum terbaca)')
+    expect(text).toContain('(rata-rata toko) (perkiraan)')
+    expect(md).not.toContain('Tarif Gratis Ongkir XTRA baru')
   })
 
   it('menandai HPP rata-rata beberapa variasi', () => {

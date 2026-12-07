@@ -18,7 +18,8 @@ import type { AdsParseResult } from '../lib/parsers/ads'
 import { formatNumber, formatPercent, formatRupiah, periodDays } from '../lib/format'
 import type { Store } from '../lib/types'
 import { isHitungCuan } from '../lib/brand'
-import { xtraChangeNote } from '../lib/xtraChange'
+import { FeeTariffNote } from '../components/feeTariff'
+import { summarizeOrders, type InsightOrder } from '../lib/orderInsights'
 import { HppLimitCheck } from './HppLimitCheck'
 
 /** Mode batas modal (data iklan toko lain, tanpa HPP): hanya di Profit Shopee, tidak tampil di HitungCuan. */
@@ -100,17 +101,28 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
   }
 
   const [ordersSave, setOrdersSave] = useState<OrdersSave>({ kind: 'idle' })
+  // Pesanan dari export yang dipilih di Cek cepat ini, untuk bagian Pembatalan & retur dan Voucher & diskon di file
+  // .md. Hanya di memori (tidak disimpan); metode bayar hanya dijumlah per metode.
+  const [insightOrders, setInsightOrders] = useState<InsightOrder[] | null>(null)
   const [limitMode, setLimitMode] = useState(false)
 
   /** Baca & simpan export pesanan (sama dengan halaman Upload). Berhenti di file pertama yang gagal. */
   const saveOrdersFiles = async (storeId: number, files: File[]): Promise<OrdersSave> => {
     let orderCount = 0
     const notAllTab: string[] = []
+    const insights = new Map<string, InsightOrder>()
     for (const file of files) {
       try {
         const { orderExportTabWarning, parseOrdersFile } = await import('../lib/parsers/orders')
-        const result = parseOrdersFile(await file.arrayBuffer())
+        const data = await file.arrayBuffer()
+        const result = parseOrdersFile(data)
         await saveOrderItems(storeId, result.items)
+        try {
+          const { parseOrderInsightsFile } = await import('../lib/parsers/orderInsights')
+          for (const o of parseOrderInsightsFile(data)) insights.set(o.orderNo, o)
+        } catch {
+          // Bagian pembatalan & voucher di file .md saja yang tidak tersedia; pesanan tetap tersimpan.
+        }
         orderCount += result.orderCount
         const warning = orderExportTabWarning(file.name)
         if (warning) notAllTab.push(warning.message)
@@ -119,6 +131,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
       }
     }
     notifyDataChanged()
+    setInsightOrders(insights.size > 0 ? [...insights.values()] : null)
     return { kind: 'saved', fileNames: files.map((f) => f.name), orderCount, stillMissing: [], notAllTab }
   }
 
@@ -134,6 +147,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
     const list = [...(e.target.files ?? [])]
     if (list.length === 0 || !store) return
     setState({ kind: 'loading' })
+    setInsightOrders(null)
     const orderFiles = list.filter((f) => /\.xlsx?$/i.test(f.name))
     const adFiles = list.filter((f) => !/\.xlsx?$/i.test(f.name))
     // Mode batas modal: export pesanan (toko lain) tidak boleh tersimpan ke toko ini.
@@ -246,6 +260,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
   const reset = () => {
     setState({ kind: 'idle' })
     setOrdersSave({ kind: 'idle' })
+    setInsightOrders(null)
     setInputKey((k) => k + 1)
   }
 
@@ -360,9 +375,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           {done.problem && <Alert tone={ordersSave.kind === 'saved' && done.files.length === 0 ? 'info' : 'error'}>{done.problem}</Alert>}
           {done.error ? <ErrorBox error={done.error} /> : null}
 
-          {latest?.data.xtraChange && (
-            <Alert title="Potongan Shopee disesuaikan tarif XTRA baru">{xtraChangeNote(latest.data.xtraChange)}</Alert>
-          )}
+          {latest && !limitMode && <FeeTariffNote products={latest.data.analysis.products} fees={latest.data.productFees} />}
 
           {latest && limitMode && (
             <>
@@ -414,7 +427,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
                 </p>
                 <button
                   type="button"
-                  onClick={() => downloadExport(store, checked)}
+                  onClick={() => downloadExport(store, checked, insightOrders)}
                   className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-ink px-4 font-semibold text-paper"
                 >
                   Download untuk Claude (.md)
@@ -454,7 +467,7 @@ function LimitModeToggle({ on, onChange }: { on: boolean; onChange: (on: boolean
   )
 }
 
-function downloadExport(store: Store | null, checked: CheckedPeriod[]) {
+function downloadExport(store: Store | null, checked: CheckedPeriod[], insightOrders: InsightOrder[] | null) {
   const last = checked[checked.length - 1]
   if (!store || !last) return
   const text = buildQuickExport({
@@ -467,8 +480,9 @@ function downloadExport(store: Store | null, checked: CheckedPeriod[]) {
       analysis: c.data.analysis,
       targets: c.data.targets,
       hasOrders: c.data.hasOrders,
-      xtraChange: c.data.xtraChange,
+      productFees: c.data.productFees,
     })),
+    orderInsights: insightOrders ? summarizeOrders(insightOrders, { from: last.start, to: last.end }) : null,
   })
   downloadText(quickExportFileName(store.name, last.end), text)
 }

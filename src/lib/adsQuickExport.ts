@@ -2,7 +2,8 @@
 // bertanya lebih dalam. Fungsi murni: tidak ada data pembeli, hanya angka per produk yang sudah dihitung aplikasi.
 import type { AdProductResult, AdVerdict, AdsAnalysis, Targets } from './adsMath'
 import { fileSlug, formatDate, formatNumber, formatPercent, formatRupiah } from './format'
-import { xtraChangeNote, type XtraChangeAdjustment } from './xtraChange'
+import { ORDER_DEFINITIONS, ORDER_SECTIONS_MISSING, writePembatalan, writeVoucher, type OrderInsights } from './orderInsights'
+import { feeTariffLines, feeTariffMark, feeTariffSummary, type ProductFees } from './productFees'
 
 /** Label Cek cepat (versi keputusan lanjut / stop). Dipakai di tampilan dan di file .md. */
 export const QUICK_VERDICT: Record<AdVerdict, { label: string; note: string }> = {
@@ -31,8 +32,8 @@ export interface QuickExportPeriod {
   analysis: AdsAnalysis
   targets: Targets
   hasOrders: boolean
-  /** Potongan ditambah karena tarif XTRA baru (lihat xtraChange.ts). */
-  xtraChange?: XtraChangeAdjustment | null
+  /** Potongan asli per produk, tarif XTRA lama & baru dipisah (lihat productFees.ts). */
+  productFees?: ProductFees | null
 }
 
 export const formatRoas = (v: number | null | undefined): string =>
@@ -66,10 +67,16 @@ export function quickExportFileName(storeName: string, end: string): string {
 
 /**
  * Bangun file Markdown dari hasil Cek cepat. `periods` urut lama → baru (maks. 2); yang terakhir dirinci per
- * produk, yang sebelumnya dipakai sebagai pembanding.
+ * produk, yang sebelumnya dipakai sebagai pembanding. `orderInsights` = ringkasan export pesanan yang dipilih di Cek
+ * cepat (bagian Pembatalan & retur, Voucher & diskon); kosong = bagian itu ditulis tidak tersedia.
  */
-export function buildQuickExport(input: { storeName: string; createdAt: string; periods: QuickExportPeriod[] }): string {
-  const { storeName, createdAt, periods } = input
+export function buildQuickExport(input: {
+  storeName: string
+  createdAt: string
+  periods: QuickExportPeriod[]
+  orderInsights?: OrderInsights | null
+}): string {
+  const { storeName, createdAt, periods, orderInsights } = input
   const latest = periods[periods.length - 1]
   if (!latest) return ''
   const previous = periods.length > 1 ? periods[0] : null
@@ -101,7 +108,8 @@ export function buildQuickExport(input: { storeName: string; createdAt: string; 
         'diperkirakan dari data iklan.',
     )
   }
-  if (latest.xtraChange) out.push(`- **Potongan Shopee disesuaikan tarif baru.** ${xtraChangeNote(latest.xtraChange)}`)
+  const tariff = feeTariffSummary(quickProducts(latest.analysis), latest.productFees)
+  if (tariff) out.push(...feeTariffLines(tariff))
   out.push(
     '- **Semua angka sudah dihitung aplikasi** dengan HPP, potongan Shopee, dan target untung toko saya. ' +
       'Tolong pakai definisi di bagian "Cara membaca angka", jangan menghitung ulang dengan definisi ROAS umum.',
@@ -132,6 +140,7 @@ export function buildQuickExport(input: { storeName: string; createdAt: string; 
       'Isi HPP = modal belum diketahui.',
   )
   out.push('- "–" = belum bisa dihitung; "tidak mungkin" = margin terlalu tipis, iklan tidak bisa untung di harga ini.')
+  if (orderInsights) out.push(...ORDER_DEFINITIONS)
   out.push('')
 
   out.push('## Ringkasan')
@@ -232,7 +241,8 @@ export function buildQuickExport(input: { storeName: string; createdAt: string; 
           p.hpp === null
             ? '–'
             : `${formatRupiah(p.hpp)}${p.hppTemp ? ' (sementara)' : ''}${p.hppIncomplete ? ' (sebagian)' : ''}${p.hppAvgVariants > 1 ? ` (rata-rata ${p.hppAvgVariants} variasi)` : ''}`,
-          `${formatPercent(p.feeRate * 100)} (${FEE_SOURCE[p.feeSource]})`,
+          `${formatPercent(p.feeRate * 100)} (${FEE_SOURCE[p.feeSource]})` +
+            (feeTariffMark(p, latest.productFees) ? ` ${feeTariffMark(p, latest.productFees)}` : ''),
           p.margin === null ? '–' : formatPercent(p.margin * 100),
           formatRupiah(p.unitProfit),
           p.bepRoas !== null ? formatRoas(p.bepRoas) : p.unitProfit === null ? '–' : 'tidak mungkin',
@@ -266,6 +276,14 @@ export function buildQuickExport(input: { storeName: string; createdAt: string; 
     }
   }
   out.push('')
+
+  if (orderInsights) {
+    writePembatalan(out, orderInsights)
+    writeVoucher(out, orderInsights)
+  } else {
+    out.push(ORDER_SECTIONS_MISSING)
+    out.push('')
+  }
 
   if (latest.analysis.unallocated.length > 0) {
     out.push('## Biaya iklan yang belum terbagi ke produk')

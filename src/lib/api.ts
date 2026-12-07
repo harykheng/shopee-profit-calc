@@ -13,6 +13,7 @@ import type { ActivitySummary, AppActivity } from './activity'
 import { toLinkState, type TrialLinkRow, type TrialLinkState } from './trialLinks'
 import { toResetCounts, type StoreResetCounts } from './storeReset'
 import type { AdSource } from './shopeeColumns'
+import type { IncomeFeeLine } from './productFees'
 import type {
   AdReport,
   DailyReconciliation,
@@ -561,27 +562,21 @@ export async function fetchUnmatchedIncomeOrders(storeId: number, from: string, 
   }
 }
 
-export interface IncomeProductMonth {
-  month: string
-  product_id: string
-  product_name: string
-  lines: number
-  harga_produk: number
-  total_income: number
-}
-
-/** Potongan asli per ID Produk per bulan cair (tanpa pesanan refund). Kosong kalau belum ada data. */
-export async function fetchIncomeProductMonthly(storeId: number, fromMonth: string, toMonth: string): Promise<IncomeProductMonth[]> {
+/**
+ * Baris laporan penghasilan Excel "Sudah Dilepas" per produk per pesanan (income_orders), dana dilepas
+ * `fromDay`..`toDay`: dasar potongan asli per produk di analisis iklan (lihat productFees.ts). Kosong kalau belum
+ * ada data / SQL 20261020 belum dijalankan.
+ */
+export async function fetchIncomeFeeLines(storeId: number, fromDay: string, toDay: string): Promise<IncomeFeeLine[]> {
   try {
-    return await fetchAllPages<IncomeProductMonth>((a, b) =>
+    return await fetchAllPages<IncomeFeeLine>((a, b) =>
       supabase
-        .from('income_product_monthly')
-        .select('month, product_id, product_name, lines, harga_produk, total_income')
+        .from('income_orders')
+        .select('product_id, product_name, created_date, released_date, harga_produk, pengembalian_dana, voucher_subsidi, biaya_admin, biaya_proses, biaya_gratis_ongkir, total_income')
         .eq('store_id', storeId)
-        .gte('month', fromMonth)
-        .lte('month', toMonth)
-        .order('month')
-        .order('product_id')
+        .gte('released_date', fromDay)
+        .lte('released_date', toDay)
+        .order('id')
         .range(a, b),
     )
   } catch {
@@ -608,10 +603,10 @@ export async function fetchEarlierOrdersCompleted(storeId: number, from: string,
 
 /** Penghasilan per tanggal dana dilepas, mulai `fromDay` (YYYY-MM-DD), opsional sampai `toDay`. */
 export async function fetchIncomeDays(storeId: number, fromDay: string, toDay?: string) {
-  return fetchAllPages<{ released_date: string; total_income: number; subtotal_pesanan: number; biaya_gratis_ongkir: number }>((a, b) => {
+  return fetchAllPages<{ released_date: string; total_income: number; subtotal_pesanan: number }>((a, b) => {
     let q = supabase
       .from('income')
-      .select('released_date, total_income, subtotal_pesanan, biaya_gratis_ongkir')
+      .select('released_date, total_income, subtotal_pesanan')
       .eq('store_id', storeId)
       .gte('released_date', fromDay)
     if (toDay) q = q.lte('released_date', toDay)
