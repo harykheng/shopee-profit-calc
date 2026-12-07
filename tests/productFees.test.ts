@@ -3,6 +3,7 @@ import {
   XTRA_CHANGE_DATE,
   feeTariffMark,
   feeTariffSummary,
+  tariffActualText,
   productFeesFromIncome,
   productIdsByName,
   type IncomeFeeLine,
@@ -143,7 +144,7 @@ describe('tanda & ringkasan tarif', () => {
 
   it('mengelompokkan produk', () => {
     const s = feeTariffSummary(products, fees)!
-    expect(s.actual).toEqual(['HEROCYN (admin 9%, XTRA 4,5%, 1 pesanan)'])
+    expect(s.actual.map(tariffActualText)).toEqual(['HEROCYN (admin 9%, XTRA 4,5%, 1 pesanan)'])
     expect(s.oldTariff).toEqual(['Lama'])
     expect(s.estimate).toEqual(['Baru jual'])
   })

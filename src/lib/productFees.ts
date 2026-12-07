@@ -182,32 +182,49 @@ export function feeTariffMark(p: FeeSourceLike, fees: ProductFees | null | undef
   return fees.byId.get(p.code)?.tariff === 'baru' ? '' : '(tarif baru belum terbaca)'
 }
 
+/** Produk yang potongannya sudah dari pesanan bertarif baru. Persen 0–1. */
+export interface TariffActual {
+  name: string
+  adminPct: number | null
+  xtraPct: number | null
+  newLines: number
+}
+
+export interface FeeTariffSummary {
+  from: string
+  actual: TariffActual[]
+  oldTariff: string[]
+  estimate: string[]
+}
+
+/** Persen tarif (0–1) untuk teks, '–' kalau kosong. */
+export const tariffPct = (n: number | null) => (n === null ? '–' : formatPercent(n * 100))
+
 /**
- * Kalimat "produk mana yang sudah memakai tarif asli dan mana yang masih perkiraan" (untuk tampilan & file .md),
- * atau null kalau periode seluruhnya sebelum tarif baru / tidak ada produk.
+ * Produk mana yang sudah memakai tarif asli dan mana yang masih tarif lama / perkiraan (untuk tampilan & file .md),
+ * atau null kalau periode seluruhnya sebelum tarif baru / tidak ada produk. Urutan produk dipertahankan.
  */
-export function feeTariffSummary(
-  products: FeeSourceLike[],
-  fees: ProductFees | null | undefined,
-): { from: string; actual: string[]; oldTariff: string[]; estimate: string[] } | null {
+export function feeTariffSummary(products: FeeSourceLike[], fees: ProductFees | null | undefined): FeeTariffSummary | null {
   if (!fees?.changeFrom || products.length === 0) return null
-  const actual: string[] = []
+  const actual: TariffActual[] = []
   const oldTariff: string[] = []
   const estimate: string[] = []
-  const pct = (n: number | null) => (n === null ? '–' : formatPercent(n * 100))
   for (const p of products) {
     const f = p.feeSource === 'aktual' ? fees.byId.get(p.code) : undefined
     const name = p.name.replace(/\s+/g, ' ').trim()
-    if (f?.tariff === 'baru') {
-      actual.push(`${name} (admin ${pct(f.adminPct)}, XTRA ${pct(f.xtraPct)}, ${f.newLines} pesanan)`)
-    } else if (f) oldTariff.push(name)
+    if (f?.tariff === 'baru') actual.push({ name, adminPct: f.adminPct, xtraPct: f.xtraPct, newLines: f.newLines })
+    else if (f) oldTariff.push(name)
     else estimate.push(name)
   }
   return { from: fees.changeFrom, actual, oldTariff, estimate }
 }
 
+/** "HEROCYN (admin 9%, XTRA 7,5%, 4 pesanan)" */
+export const tariffActualText = (a: TariffActual) =>
+  `${a.name} (admin ${tariffPct(a.adminPct)}, XTRA ${tariffPct(a.xtraPct)}, ${a.newLines} pesanan)`
+
 /** Baris teks (markdown sederhana) dari feeTariffSummary. */
-export function feeTariffLines(s: NonNullable<ReturnType<typeof feeTariffSummary>>): string[] {
+export function feeTariffLines(s: FeeTariffSummary): string[] {
   const date = xtraChangeLabel(s.from)
   const out: string[] = []
   out.push(
@@ -215,7 +232,7 @@ export function feeTariffLines(s: NonNullable<ReturnType<typeof feeTariffSummary
       `(Biaya Administrasi, Biaya Proses Pesanan, Gratis Ongkir XTRA per pesanan), tanpa tambahan angka rata-rata.`,
   )
   out.push(
-    `  - Sudah memakai tarif asli sejak ${date}: ` + (s.actual.length > 0 ? s.actual.join('; ') : 'belum ada') + '.',
+    `  - Sudah memakai tarif asli sejak ${date}: ` + (s.actual.length > 0 ? s.actual.map(tariffActualText).join('; ') : 'belum ada') + '.',
   )
   if (s.oldTariff.length > 0) {
     out.push(
