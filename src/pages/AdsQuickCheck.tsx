@@ -20,6 +20,7 @@ import type { Store } from '../lib/types'
 import { isHitungCuan } from '../lib/brand'
 import { FeeTariffNote } from '../components/feeTariff'
 import { XtraDiscountSaved, XtraDiscountSuggest } from '../components/xtraDiscountSuggest'
+import { AdUsageNote } from '../components/adUsageNote'
 import { summarizeOrders, type InsightOrder } from '../lib/orderInsights'
 import { HppLimitCheck } from './HppLimitCheck'
 
@@ -396,6 +397,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           ) : (
             latest && !limitMode && appliedXtra !== null && <XtraDiscountSaved pct={appliedXtra} />
           )}
+          {latest && !limitMode && <AdUsageNote usage={latest.data.adUsage} discountPct={latest.data.xtraDiscountPct} />}
 
           {latest && limitMode && (
             <>
@@ -501,6 +503,8 @@ function downloadExport(store: Store | null, checked: CheckedPeriod[], insightOr
       targets: c.data.targets,
       hasOrders: c.data.hasOrders,
       productFees: c.data.productFees,
+      adUsage: c.data.adUsage,
+      xtraDiscountPct: c.data.xtraDiscountPct,
     })),
     orderInsights: insightOrders ? summarizeOrders(insightOrders, { from: last.start, to: last.end }) : null,
   })

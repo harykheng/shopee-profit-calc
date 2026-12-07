@@ -744,6 +744,17 @@ Pengaturan hitungan → Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel 
 di Simulasi dan halaman Iklan langsung ikut turun, dan di bawah pilihan kategori tertulis
 "Tabel Shopee 9% − 1,5 poin". Produk yang kategorinya belum dipilih (perkiraan 9%) juga ikut dikurangi.
 
+**Dari mana selisih ini?** Biasanya dari program Shopee **"Hemat Biaya Layanan s.d. 1,5% dengan Tingkatkan
+Penggunaan Saldo Iklan"** (terlihat di Seller Centre): selama penggunaan saldo iklan minimal **4%** dari
+penjualan, biaya layanan Gratis Ongkir XTRA tokomu lebih rendah. Artinya selisih ini **bisa hilang** kalau
+iklan dikurangi di bawah batas itu, dan Gratis Ongkir XTRA **semua produk** (termasuk yang tidak diiklankan)
+naik lagi. Selama selisih terisi, halaman **Iklan** dan **Cek cepat** menampilkan kotak **"Biaya iklan ±…% dari
+penjualan toko"**: biaya iklan periode itu ÷ penjualan pesanan yang tidak batal, dibandingkan batas 4%, plus
+batas biaya iklan terkecil supaya syaratnya tetap tercapai. Kotaknya kuning kalau sudah dekat batas (di bawah
+5%) dan merah kalau di bawah 4%. Ini perkiraan; rumus dan periode penilaian Shopee tidak diketahui, angka resminya
+ada di Seller Centre. File .md Cek cepat juga menulisnya di "Penting dibaca dulu", supaya saran mematikan
+iklan memperhitungkan batas ini.
+
 **Tidak perlu menghitung sendiri:** kalau laporan penghasilan yang di-upload sudah berisi minimal 3 pesanan
 sejak 1 Des 2026 dari produk yang kategorinya sudah dipilih, aplikasi membandingkan XTRA asli pesanan itu
 dengan tabel Shopee. Kalau selisihnya seragam dan berbeda dari yang tersimpan, muncul kotak **"Pesananmu

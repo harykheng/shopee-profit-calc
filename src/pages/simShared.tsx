@@ -48,7 +48,7 @@ export function Field({
   children,
 }: {
   label: string
-  hint?: string
+  hint?: ReactNode
   /** Asal angka yang terisi otomatis dari produk yang dipilih. */
   note?: string
   children: ReactNode
@@ -63,7 +63,7 @@ export function Field({
           {note}
         </p>
       )}
-      {hint && <p className="mt-1 text-sm text-ink-3">{hint}</p>}
+      {hint && <div className="mt-1 text-sm text-ink-3">{hint}</div>}
     </div>
   )
 }
@@ -158,9 +158,9 @@ export function DecimalInput({
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         }}
-        className={`num min-h-11 w-full rounded-xl border px-3 text-right text-base text-ink transition-colors placeholder:font-sans placeholder:text-ink-3 focus:outline-none focus:ring-[3px] ${
-          suffix ? 'pr-9' : ''
-        } ${invalid ? 'border-loss bg-paper ring-loss/20' : 'border-control bg-paper hover:border-ink focus:border-accent focus:ring-accent/25'} ${
+        // Ruang kanan selebar akhiran ("%", "poin"), supaya angkanya tidak menabrak akhiran.
+        style={suffix ? { paddingRight: `calc(1.25rem + ${suffix.length}ch)` } : undefined}
+        className={`num min-h-11 w-full rounded-xl border px-3 text-right text-base text-ink transition-colors placeholder:font-sans placeholder:text-ink-3 focus:outline-none focus:ring-[3px] ${invalid ? 'border-loss bg-paper ring-loss/20' : 'border-control bg-paper hover:border-ink focus:border-accent focus:ring-accent/25'} ${
           disabled ? 'cursor-not-allowed bg-tint text-ink-2 hover:border-control' : ''
         }`}
       />

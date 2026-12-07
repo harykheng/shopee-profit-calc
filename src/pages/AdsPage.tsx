@@ -18,6 +18,7 @@ import {
 import { loadAdsAnalysis, type Loaded, type Period } from '../lib/adsLoad'
 import { FeeTariffNote } from '../components/feeTariff'
 import { XtraDiscountSaved, XtraDiscountSuggest } from '../components/xtraDiscountSuggest'
+import { AdUsageNote } from '../components/adUsageNote'
 import { feeTariffMark } from '../lib/productFees'
 import type { AdCandidate, CandidateStatus } from '../lib/adCandidates'
 import { addMonths, formatMonth, formatNumber, formatPercent, formatRupiah, formatRupiahShort, monthEnd } from '../lib/format'
@@ -669,6 +670,7 @@ function SummaryCard({
         ) : (
           appliedXtra !== null && <XtraDiscountSaved pct={appliedXtra} />
         )}
+        <AdUsageNote usage={data.adUsage} discountPct={data.xtraDiscountPct} />
       </div>
       <FeeCoverage products={a.products} />
       <dl className="tear mt-4 space-y-2 pt-3">
