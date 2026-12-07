@@ -744,6 +744,15 @@ Pengaturan hitungan → Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel 
 di Simulasi dan halaman Iklan langsung ikut turun, dan di bawah pilihan kategori tertulis
 "Tabel Shopee 9% − 1,5 poin". Produk yang kategorinya belum dipilih (perkiraan 9%) juga ikut dikurangi.
 
+**Tidak perlu menghitung sendiri:** kalau laporan penghasilan yang di-upload sudah berisi minimal 3 pesanan
+sejak 1 Des 2026 dari produk yang kategorinya sudah dipilih, aplikasi membandingkan XTRA asli pesanan itu
+dengan tabel Shopee. Kalau selisihnya seragam dan berbeda dari yang tersimpan, muncul kotak **"Pesananmu
+dipotong Gratis Ongkir XTRA 7,5%, tabel Shopee 9%"** dengan tombol **Pakai selisih 1,5 poin** (di halaman
+Iklan, Cek cepat, dan Akun → Pengaturan hitungan). Tidak ada yang berubah sebelum tombol ditekan; setelah
+ditekan, angka di halaman itu langsung dihitung ulang. Kalau pesananmu ternyata dipotong sesuai tabel
+padahal selisih masih terisi, tombolnya **Kembalikan selisih ke 0**. Produk yang kategorinya belum dipilih
+tidak ikut dibandingkan, karena tabelnya belum diketahui.
+
 **Kategori belum dipilih** dihitung seperti **Perawatan & Kecantikan** (tabel 9%, ukuran khusus 11%, maks
 Rp60.000/Rp80.000), kira-kira tengah tabel Shopee. Kalau produkmu di kategori lain, pilih kategorinya supaya
 tepat: misalnya Handphone hanya 1,5% dan Kamera 5%, sedangkan Aksesoris Rambut 11%.
@@ -936,7 +945,7 @@ Lima pengaturan yang sebelumnya sama untuk semua toko. Sekarang tiap toko boleh 
 | **Target untung setelah iklan** | Untung yang kamu inginkan dari harga jual setelah dikurangi potongan Shopee, modal, dan iklan. Menentukan saran target ROAS (Simulasi Harga) dan label Hero / Aman / ROAS terlalu kecil / Takedown di halaman Iklan | 5% |
 | **Target untung harga jual** | Untung yang kamu inginkan dari harga jual sebelum iklan. Menentukan saran harga; produk yang untungnya di bawah angka ini diberi saran menaikkan harga | 20% |
 | **Barang retur yang bisa dijual lagi** | 100% = barang retur kembali ke stok (modalnya tidak hilang). 0% = seluruh modal barang retur dihitung sebagai kerugian | 100% |
-| **Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee** | Dalam poin persen, untuk toko yang di pesanannya dipotong lebih kecil dari tabel XTRA Shopee (lihat [Biaya Gratis Ongkir XTRA per kategori](#kategori-produk-biaya-admin--xtra)). Contoh tabel 9%, pesanan 7,5% → isi 1,5. Dipakai Simulasi Harga dan halaman Iklan | 0 |
+| **Tarif Gratis Ongkir XTRA tokomu lebih rendah dari tabel Shopee** | Dalam poin persen, untuk toko yang di pesanannya dipotong lebih kecil dari tabel XTRA Shopee (lihat [Biaya Gratis Ongkir XTRA per kategori](#kategori-produk-biaya-admin--xtra)). Contoh tabel 9%, pesanan 7,5% → isi 1,5. Dipakai Simulasi Harga dan halaman Iklan. Aplikasi menawarkan angkanya (tombol **Pakai selisih …**) kalau laporan penghasilan sudah punya pesanan sejak 1 Des | 0 |
 
 Contoh: kalau margin produkmu memang tipis (mis. 12%), target 5% setelah iklan akan membuat hampir
 semua iklan berlabel "ROAS terlalu kecil". Turunkan targetnya ke 2–3% supaya label mencerminkan

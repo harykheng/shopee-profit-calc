@@ -6,7 +6,7 @@ import { Alert, Card, ErrorBox, Spinner, Stamp, linkClass, type StampTone } from
 import { IconUpload, IconX } from '../components/icons'
 import { RupiahInput } from '../components/pickers'
 import { AdsHowTo, adsProblem, formatPeriod, groupAdsFiles, parseAdsFiles, type ParsedAdsFile } from '../components/adsUpload'
-import { saveOrderItems } from '../lib/api'
+import { saveOrderItems, saveXtraDiscount } from '../lib/api'
 import { downloadText } from '../components/download'
 import { notifyDataChanged } from '../lib/events'
 import { hrefFor } from '../lib/router'
@@ -19,6 +19,7 @@ import { formatNumber, formatPercent, formatRupiah, periodDays } from '../lib/fo
 import type { Store } from '../lib/types'
 import { isHitungCuan } from '../lib/brand'
 import { FeeTariffNote } from '../components/feeTariff'
+import { XtraDiscountSaved, XtraDiscountSuggest } from '../components/xtraDiscountSuggest'
 import { summarizeOrders, type InsightOrder } from '../lib/orderInsights'
 import { HppLimitCheck } from './HppLimitCheck'
 
@@ -257,7 +258,21 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [store])
 
+  // Tombol saran selisih tarif XTRA: simpan, lalu muat ulang data toko (file iklan tidak perlu dipilih ulang).
+  const [appliedXtra, setAppliedXtra] = useState<number | null>(null)
+  const applyXtraDiscount = async (pct: number) => {
+    const current = stateRef.current
+    if (!store || current.kind !== 'done') return
+    await saveXtraDiscount(store.id, pct)
+    const periods = await Promise.all(
+      current.periods.map(async (p) => ({ ...p, ctx: await loadAdsContext(store.id, p.start, p.end) })),
+    )
+    if (stateRef.current === current) setState({ ...current, periods })
+    setAppliedXtra(pct)
+  }
+
   const reset = () => {
+    setAppliedXtra(null)
     setState({ kind: 'idle' })
     setOrdersSave({ kind: 'idle' })
     setInsightOrders(null)
@@ -376,6 +391,11 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           {done.error ? <ErrorBox error={done.error} /> : null}
 
           {latest && !limitMode && <FeeTariffNote products={latest.data.analysis.products} fees={latest.data.productFees} />}
+          {latest && !limitMode && latest.data.xtraDiscountSuggestion ? (
+            <XtraDiscountSuggest suggestion={latest.data.xtraDiscountSuggestion} onApply={applyXtraDiscount} />
+          ) : (
+            latest && !limitMode && appliedXtra !== null && <XtraDiscountSaved pct={appliedXtra} />
+          )}
 
           {latest && limitMode && (
             <>
