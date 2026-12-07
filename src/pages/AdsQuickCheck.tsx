@@ -6,7 +6,8 @@ import { Alert, Card, ErrorBox, Spinner, Stamp, linkClass, type StampTone } from
 import { IconUpload, IconX } from '../components/icons'
 import { RupiahInput } from '../components/pickers'
 import { AdsHowTo, adsProblem, formatPeriod, groupAdsFiles, parseAdsFiles, type ParsedAdsFile } from '../components/adsUpload'
-import { saveOrderItems, saveXtraDiscount } from '../lib/api'
+import { logActivity, saveIncomeReport, saveOrderItems, saveXtraDiscount } from '../lib/api'
+import { shopNameDiffers } from '../lib/parsers/income'
 import { downloadText } from '../components/download'
 import { notifyDataChanged } from '../lib/events'
 import { hrefFor } from '../lib/router'
@@ -108,15 +109,36 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
   const [insightOrders, setInsightOrders] = useState<InsightOrder[] | null>(null)
   const [limitMode, setLimitMode] = useState(false)
 
-  /** Baca & simpan export pesanan (sama dengan halaman Upload). Berhenti di file pertama yang gagal. */
+  /**
+   * Baca & simpan file Excel: export pesanan, atau laporan penghasilan "Sudah Dilepas" (sumber potongan Shopee
+   * per produk). Disimpan sama dengan halaman Upload. Berhenti di file pertama yang gagal.
+   */
   const saveOrdersFiles = async (storeId: number, files: File[]): Promise<OrdersSave> => {
     let orderCount = 0
     const notAllTab: string[] = []
+    const orderFileNames: string[] = []
+    const incomeFileNames: string[] = []
+    let incomeOrderCount = 0
     const insights = new Map<string, InsightOrder>()
     for (const file of files) {
       try {
-        const { orderExportTabWarning, parseOrdersFile } = await import('../lib/parsers/orders')
+        const { isIncomeXlsxFile, orderExportTabWarning, parseOrdersFile } = await import('../lib/parsers/orders')
         const data = await file.arrayBuffer()
+        if (isIncomeXlsxFile(data)) {
+          const { parseIncomeXlsxFile } = await import('../lib/parsers/incomeXlsx')
+          const income = parseIncomeXlsxFile(data)
+          // Di Upload ada peringatan sebelum menyimpan; di sini langsung tersimpan, jadi tolak kalau toko berbeda.
+          if (store && shopNameDiffers(income.shopName, store.name)) {
+            throw new ParseError(
+              `Nama toko di file ini "${income.shopName}", bukan "${store.name}". Laporan tidak disimpan. ` +
+                'Kalau ini memang laporan tokomu (hanya beda penulisan nama), upload lewat halaman Upload.',
+            )
+          }
+          await saveIncomeReport(storeId, income)
+          incomeFileNames.push(file.name)
+          incomeOrderCount += new Set(income.orders.map((o) => o.order_no)).size
+          continue
+        }
         const result = parseOrdersFile(data)
         await saveOrderItems(storeId, result.items)
         try {
@@ -126,6 +148,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           // Bagian pembatalan & voucher di file .md saja yang tidak tersedia; pesanan tetap tersimpan.
         }
         orderCount += result.orderCount
+        orderFileNames.push(file.name)
         const warning = orderExportTabWarning(file.name)
         if (warning) notAllTab.push(warning.message)
       } catch (error) {
@@ -133,13 +156,23 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
       }
     }
     notifyDataChanged()
-    setInsightOrders(insights.size > 0 ? [...insights.values()] : null)
-    return { kind: 'saved', fileNames: files.map((f) => f.name), orderCount, stillMissing: [], notAllTab }
+    if (incomeFileNames.length > 0) logActivity(storeId, 'report_uploaded')
+    // Hanya laporan penghasilan yang dipilih: export pesanan sebelumnya (untuk file .md) tetap dipakai.
+    if (orderFileNames.length > 0) setInsightOrders(insights.size > 0 ? [...insights.values()] : null)
+    return {
+      kind: 'saved',
+      fileNames: orderFileNames,
+      orderCount,
+      stillMissing: [],
+      notAllTab,
+      incomeFileNames,
+      incomeOrderCount,
+    }
   }
 
   /** Tandai periode yang masih tanpa pesanan setelah export pesanan disimpan. */
   const withMissing = (save: OrdersSave, periods: LoadedPeriod[]): OrdersSave =>
-    save.kind === 'saved'
+    save.kind === 'saved' && save.fileNames.length > 0
       ? { ...save, stillMissing: periods.filter((p) => p.ctx.items.length === 0).map((p) => formatPeriod(p.start, p.end)) }
       : save
 
@@ -171,7 +204,10 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
         kind: 'done',
         files: [],
         periods: [],
-        problem: save.kind === 'saved' ? 'Export pesanan tersimpan. Pilih juga file data iklan (.csv) untuk tanggal yang sama.' : null,
+        problem:
+          save.kind === 'saved'
+            ? `${save.fileNames.length > 0 ? 'Export pesanan' : 'Laporan penghasilan'} tersimpan. Pilih juga file data iklan (.csv) untuk tanggal yang sama.`
+            : null,
         error: null,
       })
       return
@@ -213,7 +249,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
       setOrdersSave({
         kind: 'error',
         fileName: file.name,
-        error: new ParseError('Pilih file Excel (.xlsx) dari Pesanan Saya → Export, untuk tanggal yang sama dengan data iklan.'),
+        error: new ParseError('Pilih file Excel (.xlsx) dari Pesanan Saya → Export (atau Penghasilan Saya → Sudah Dilepas), untuk tanggal yang sama dengan data iklan.'),
       })
       return
     }
@@ -343,6 +379,12 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
           <strong className="text-ink">Semua</strong>. Disimpan seperti di halaman Upload (dipakai juga untuk Rekap),
           supaya ketahuan variasi mana yang terjual. Data pembeli tidak dibaca.
         </li>
+        <li>
+          <strong className="text-ink">Laporan penghasilan "Sudah Dilepas" (.xlsx)</strong>, boleh ditambahkan:
+          Seller Centre → Keuangan → Penghasilan Saya → Sudah Dilepas → Export. Disimpan seperti di halaman Upload.
+          Dari sini aplikasi membaca potongan Shopee asli per produk (admin, Gratis Ongkir XTRA), termasuk tarif XTRA
+          baru. Penjualan yang dihitung tetap dari data iklan dan export pesanan, sudah cair atau belum.
+        </li>
       </ul>
       </>
       )}
@@ -355,10 +397,10 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
         </span>
         <span className="min-w-0 flex-1 truncate text-ink-2">
           {done
-            ? `${done.files.length} file iklan${ordersSave.kind === 'saved' ? ` + ${ordersSave.fileNames.length} pesanan` : ''}`
+            ? `${done.files.length} file iklan${ordersSave.kind === 'saved' && ordersSave.fileNames.length > 0 ? ` + ${ordersSave.fileNames.length} pesanan` : ''}${ordersSave.kind === 'saved' && ordersSave.incomeFileNames.length > 0 ? ` + ${ordersSave.incomeFileNames.length} laporan penghasilan` : ''}`
             : limitMode
               ? 'Data iklan (.csv) toko lain'
-              : 'Data iklan (.csv) + export pesanan (.xlsx), boleh sekaligus'}
+              : 'Data iklan (.csv) + export pesanan (.xlsx) + laporan penghasilan (.xlsx), boleh sekaligus'}
         </span>
         <input
           key={inputKey}
@@ -371,7 +413,7 @@ export function AdsQuickCheck({ store, onClose }: { store: Store | null; onClose
         />
       </label>
 
-      {state.kind === 'loading' && <Spinner label="Membaca file, menyimpan pesanan, dan menghitung…" />}
+      {state.kind === 'loading' && <Spinner label="Membaca file, menyimpan pesanan/penghasilan, dan menghitung…" />}
 
       {done && (
         <div className="mt-4 space-y-4">
@@ -515,7 +557,17 @@ type OrdersSave =
   | { kind: 'idle' }
   | { kind: 'saving'; fileName: string }
   /** notAllTab = peringatan export dari satu tab saja (mis. Perlu Dikirim), bukan tab Semua. */
-  | { kind: 'saved'; fileNames: string[]; orderCount: number; stillMissing: string[]; notAllTab: string[] }
+  | {
+      kind: 'saved'
+      /** File export pesanan yang disimpan. */
+      fileNames: string[]
+      orderCount: number
+      stillMissing: string[]
+      notAllTab: string[]
+      /** File laporan penghasilan "Sudah Dilepas" yang disimpan, dan jumlah pesanannya. */
+      incomeFileNames: string[]
+      incomeOrderCount: number
+    }
   | { kind: 'error'; fileName: string; error: unknown }
 
 /**
@@ -551,7 +603,13 @@ function OrdersBox({ checked, save, onFile }: { checked: CheckedPeriod[]; save: 
 
   return (
     <div className="space-y-3">
-      {save.kind === 'saved' && save.notAllTab.length > 0 ? (
+      {save.kind === 'saved' && save.incomeFileNames.length > 0 && (
+        <Alert tone="success" title="Laporan penghasilan tersimpan">
+          {formatNumber(save.incomeOrderCount)} pesanan dari {save.incomeFileNames.join(', ')} disimpan (sama dengan
+          halaman Upload, dipakai juga untuk Rekap). Potongan Shopee per produk di bawah sudah memakainya.
+        </Alert>
+      )}
+      {save.kind === 'saved' && save.fileNames.length === 0 ? null : save.kind === 'saved' && save.notAllTab.length > 0 ? (
         <Alert tone="warning" title="Export pesanan belum lengkap">
           <p>{save.notAllTab[0]}</p>
           <p className="mt-1">
@@ -584,11 +642,12 @@ function OrdersBox({ checked, save, onFile }: { checked: CheckedPeriod[]; save: 
         <div className="flex flex-col items-start gap-3 rounded-2xl bg-tint p-4 text-sm text-ink-2 sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1">
             Pesanan untuk tanggal ini sudah ada. Kalau pesanan hari terakhir belum ikut, pilih export pesanan terbaru.
+            Laporan penghasilan "Sudah Dilepas" (.xlsx) juga bisa dipilih di sini.
           </p>
           {picker('Perbarui pesanan', false)}
         </div>
       )}
-      {save.kind === 'saving' && <Spinner label="Menyimpan pesanan dan menghitung ulang…" />}
+      {save.kind === 'saving' && <Spinner label="Menyimpan file dan menghitung ulang…" />}
       {save.kind === 'error' && (
         <ErrorBox error={save.error} reportFile={{ kind: 'export pesanan', fileName: save.fileName }} />
       )}

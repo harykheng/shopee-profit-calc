@@ -67,6 +67,16 @@ export interface IncomeParseResult {
   warnings: ParseWarning[]
 }
 
+const normalizeShopName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** Nama toko di kop laporan jelas berbeda dari nama toko di aplikasi? (Beda spasi/huruf besar/tanda baca dianggap sama.) */
+export function shopNameDiffers(fileShop: string | null, storeName: string): boolean {
+  if (!fileShop) return false
+  const a = normalizeShopName(fileShop)
+  const b = normalizeShopName(storeName)
+  return !a.includes(b) && !b.includes(a)
+}
+
 const NOT_INCOME_REPORT =
   'File ini sepertinya bukan laporan penghasilan Shopee. ' +
   'Gunakan PDF "Catatan Transaksi Penghasilan" dari Seller Centre → Keuangan → Penghasilan Saya.'

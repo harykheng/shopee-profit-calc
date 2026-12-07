@@ -131,6 +131,15 @@ export function parseOrdersWorkbook(workbook: XLSX.WorkBook): OrdersParseResult 
   throw new ParseError(NOT_ORDER_EXPORT + detail)
 }
 
+/** File .xlsx export penghasilan "Sudah Dilepas"? Hanya nama sheet yang dibaca. File rusak = false. */
+export function isIncomeXlsxFile(data: ArrayBuffer | Uint8Array): boolean {
+  try {
+    return isIncomeWorkbook(XLSX.read(data, { type: 'array', bookSheets: true }))
+  } catch {
+    return false
+  }
+}
+
 /** Workbook export penghasilan "Sudah Dilepas" (bukan export pesanan). */
 export function isIncomeWorkbook(workbook: XLSX.WorkBook): boolean {
   const names = new Set(workbook.SheetNames)

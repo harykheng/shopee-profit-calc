@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { ParseError } from '../src/lib/parsers/common'
 import { parseIncomeXlsxWorkbook } from '../src/lib/parsers/incomeXlsx'
-import { parseOrdersWorkbook } from '../src/lib/parsers/orders'
+import { shopNameDiffers } from '../src/lib/parsers/income'
+import { isIncomeXlsxFile, parseOrdersWorkbook } from '../src/lib/parsers/orders'
 
 // Tata letak sama dengan export Shopee "Sudah Dilepas" (Juli 2026), semua data PALSU.
 const HEADER = [
@@ -219,5 +220,29 @@ describe('parseIncomeXlsxWorkbook — export "Sudah Dilepas"', () => {
 describe('parseOrdersWorkbook — wrong box', () => {
   it('points the income file to box 2', () => {
     expect(() => parseOrdersWorkbook(workbook())).toThrow(/kotak "2\. Laporan penghasilan"/)
+  })
+})
+
+describe('isIncomeXlsxFile — Cek cepat', () => {
+  it('recognises the "Sudah Dilepas" export from its bytes', () => {
+    const bytes = XLSX.write(workbook(), { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+    expect(isIncomeXlsxFile(bytes)).toBe(true)
+  })
+
+  it('rejects an order export and broken bytes', () => {
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['No. Pesanan']]), 'orders')
+    expect(isIncomeXlsxFile(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)).toBe(false)
+    expect(isIncomeXlsxFile(new Uint8Array([1, 2, 3]))).toBe(false)
+  })
+})
+
+describe('shopNameDiffers', () => {
+  it('ignores case, spaces and punctuation', () => {
+    expect(shopNameDiffers('Toko Contoh.Official', 'tokocontoh')).toBe(false)
+    expect(shopNameDiffers(null, 'tokocontoh')).toBe(false)
+  })
+  it('flags another shop', () => {
+    expect(shopNameDiffers('Toko Lain', 'tokocontoh')).toBe(true)
   })
 })
