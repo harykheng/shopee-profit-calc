@@ -32,6 +32,8 @@ import {
   adminPctOf,
   findShopeeCategory,
   paymentRateOf,
+  storeHasAdsPromo,
+  xtraDiscountOf,
   xtraRateOf,
   type SellerType,
 } from '../lib/shopeeCategories'
@@ -57,6 +59,7 @@ import {
   useExtraFees,
   CategoryCombobox,
   adminSourceText,
+  AdsPromoToggle,
   InfoTip,
   XtraPicker,
   xtraInputs,
@@ -100,7 +103,13 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
   // Target untung toko (Akun → Pengaturan hitungan). Bawaan sampai pengaturannya dimuat / kalau belum pernah disimpan.
   const [targets, setTargets] = useState<Targets>(DEFAULT_TARGETS)
   // Selisih tarif XTRA toko dari tabel Shopee (Akun → Pengaturan hitungan), pecahan.
-  const [xtraDiscount, setXtraDiscount] = useState(0)
+  const [storeXtraDiscount, setStoreXtraDiscount] = useState(0)
+  // Potongan XTRA pengguna iklan (syarat iklan terpenuhi). Awalnya dari selisih tarif toko (≥ 1,5 poin = sudah dapat);
+  // bisa dicoba-coba di sini, tidak disimpan. Berlaku di kedua mode.
+  const savedAdsPromo = storeHasAdsPromo(storeXtraDiscount)
+  const [adsPromo, setAdsPromo] = useState(false)
+  // Total potongan dari tabel XTRA yang dipakai menghitung.
+  const xtraDiscount = xtraDiscountOf(storeXtraDiscount, adsPromo)
   // Jenis penjual toko (Akun → Pengaturan hitungan): tabel admin & Biaya Pembayaran Mall.
   const [sellerType, setSellerType] = useState<SellerType>('non_mall')
 
@@ -125,14 +134,16 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
     setCategoriesAvailable(false)
     setCategoryId(null)
     setTargets(DEFAULT_TARGETS)
-    setXtraDiscount(0)
+    setStoreXtraDiscount(0)
+    setAdsPromo(false)
     setSellerType('non_mall')
     fetchStoreSettings(storeId)
       .then((row) => {
         if (cancelled) return
         const settings = resolveSettings(row)
         setTargets(targetsOf(settings))
-        setXtraDiscount(settings.xtraDiscount)
+        setStoreXtraDiscount(settings.xtraDiscount)
+        setAdsPromo(storeHasAdsPromo(settings.xtraDiscount))
         setSellerType(settings.sellerType)
       })
       .catch(() => {})
@@ -382,6 +393,9 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
             categories={categories}
             targets={targets}
             xtraDiscount={xtraDiscount}
+            adsPromo={adsPromo}
+            savedAdsPromo={savedAdsPromo}
+            onAdsPromo={setAdsPromo}
             sellerType={sellerType}
           />
         </div>
@@ -558,6 +572,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                 </Field>
                 <XtraPicker
                   discount={xtraDiscount}
+                  promo={adsPromo}
                   seller={sellerType}
                   value={xtraChoice}
                   onChange={(next) => {
@@ -565,6 +580,7 @@ export function PriceSimPage({ stores, storeId }: { stores: Store[]; storeId: nu
                     setFeesSaved(false)
                   }}
                 />
+                {xtraChoice.on && <AdsPromoToggle value={adsPromo} onChange={setAdsPromo} saved={savedAdsPromo} />}
                 {selected && (
                   <div>
                     <Button

@@ -497,6 +497,30 @@ export function xtraRateOf(category: ShopeeCategory | null, large: boolean, disc
   return { rate, cap: large ? XTRA_CAP_LARGE : XTRA_CAP }
 }
 
+/**
+ * Potongan biaya XTRA (poin persen) dari program Shopee "Hemat Biaya Layanan s.d. 1,5% dengan Tingkatkan
+ * Penggunaan Saldo Iklan" (syarat penggunaan iklan: AD_USAGE_MIN_PCT di src/lib/adUsage.ts).
+ */
+export const XTRA_ADS_PROMO_PCT = 1.5
+
+/**
+ * Selisih tarif toko (Pengaturan hitungan) minimal 1,5 poin dianggap sudah termasuk potongan iklan: selisih itu
+ * diukur dari pesanan asli (lihat xtraDiscountSuggest), yang sudah memuat potongan iklan kalau syaratnya terpenuhi.
+ */
+export function storeHasAdsPromo(storeDiscount: number): boolean {
+  return storeDiscount >= XTRA_ADS_PROMO_PCT / 100 - 1e-9
+}
+
+/**
+ * Potongan dari tabel XTRA (pecahan) untuk simulasi "syarat iklan terpenuhi / tidak": bagian selisih toko di luar
+ * potongan iklan, ditambah potongan iklan kalau `adsPromo`. Tidak pernah menghitung potongan iklan dua kali.
+ */
+export function xtraDiscountOf(storeDiscount: number, adsPromo: boolean): number {
+  const promo = XTRA_ADS_PROMO_PCT / 100
+  const other = storeHasAdsPromo(storeDiscount) ? storeDiscount - promo : storeDiscount
+  return Math.round((Math.max(0, other) + (adsPromo ? promo : 0)) * 1e6) / 1e6
+}
+
 /** Biaya XTRA satu barang: harga × persen, tidak lebih dari batasnya. */
 export function xtraFeeFor(price: number, r: XtraRate): number {
   const fee = price * r.rate

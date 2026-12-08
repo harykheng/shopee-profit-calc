@@ -4,11 +4,13 @@ import { IconCornerDownRight, IconInfo, IconPlus, IconSearch, IconX } from '../c
 import { RupiahInput } from '../components/pickers'
 import { inputClass } from '../components/ui'
 import { extraFeeLabel, type ExtraFee } from '../lib/extraFees'
+import { AD_USAGE_MIN_PCT } from '../lib/adUsage'
 import { formatRupiah } from '../lib/format'
 import {
   DEFAULT_XTRA_PCT,
   adminPctOf,
   adminRatesLabel,
+  XTRA_ADS_PROMO_PCT,
   XTRA_RATES_LABEL,
   findShopeeCategory,
   matchingType,
@@ -535,14 +537,17 @@ export function XtraPicker({
   onChange,
   name,
   discount = 0,
+  promo = false,
   seller = 'non_mall',
 }: {
   value: XtraChoice
   onChange: (next: XtraChoice) => void
   /** Nama produk untuk label aksesibilitas (Grup iklan: satu pemilih per baris). */
   name?: string
-  /** Selisih tarif toko dari tabel Shopee (pecahan, Akun → Pengaturan hitungan). */
+  /** Total potongan dari tabel Shopee (pecahan): potongan iklan kalau `promo` + selisih tarif toko lainnya. */
   discount?: number
+  /** Potongan pengguna iklan ikut di `discount`; hanya untuk rincian keterangan. */
+  promo?: boolean
   seller?: SellerType
 }) {
   const cat = findShopeeCategory(value.category)
@@ -551,6 +556,7 @@ export function XtraPicker({
   const pctOf = (large: boolean) => decimal(xtraRateOf(cat, large, discount).rate * 100)
   const suffix = name ? ` ${name}` : ''
   const usesDefault = !cat || cat.xtraPct === null
+  const otherDiscount = Math.round((discount * 100 - (promo ? XTRA_ADS_PROMO_PCT : 0)) * 100) / 100
   return (
     <div className="space-y-1">
       <div className="relative flex items-center gap-1">
@@ -576,8 +582,10 @@ export function XtraPicker({
           )}
           {discount > 0 && (
             <>
-              Tabel Shopee {decimal(tablePct)}% − {decimal(discount * 100)} poin selisih tarif tokomu (Akun → Pengaturan
-              hitungan).{' '}
+              Tabel Shopee {decimal(tablePct)}%
+              {promo && <> − {decimal(XTRA_ADS_PROMO_PCT)} poin potongan pengguna iklan</>}
+              {otherDiscount > 0 && <> − {decimal(otherDiscount)} poin selisih tarif lain tokomu (Akun → Pengaturan hitungan)</>}
+              .{' '}
             </>
           )}
           {xtraRateText(rate)}. Sesuai {XTRA_RATES_LABEL}.
@@ -609,6 +617,32 @@ export function XtraPicker({
           </InfoTip>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * Centang potongan Gratis Ongkir XTRA pengguna iklan untuk simulasi. Nilai awalnya dari selisih tarif toko
+ * (≥ 1,5 poin = sudah dapat, `storeHasAdsPromo`); mengubahnya di sini hanya untuk coba-coba (tidak disimpan).
+ */
+export function AdsPromoToggle({ value, onChange, saved }: { value: boolean; onChange: (v: boolean) => void; saved: boolean }) {
+  return (
+    <div className="relative flex items-center gap-1">
+      <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-control px-3 transition-colors hover:border-ink">
+        <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5" />
+        <span>
+          Dapat potongan XTRA pengguna iklan <span className="num text-ink-3">(−{decimal(XTRA_ADS_PROMO_PCT)} poin)</span>
+        </span>
+      </label>
+      <InfoTip label="Tentang potongan XTRA pengguna iklan">
+        Program Shopee: biaya Gratis Ongkir XTRA turun sampai {decimal(XTRA_ADS_PROMO_PCT)} poin selama penggunaan iklan
+        minimal {decimal(AD_USAGE_MIN_PCT)}% dari penjualan (cek statusnya di Seller Centre). Centang/hapus centang untuk
+        melihat untung kalau syaratnya terpenuhi atau tidak. Berlaku untuk semua produk yang ikut XTRA.{' '}
+        {saved
+          ? `Tercentang karena selisih tarif XTRA tokomu (Akun → Pengaturan hitungan) sudah ${decimal(XTRA_ADS_PROMO_PCT)} poin atau lebih: pesananmu sudah dapat potongan ini.`
+          : `Selisih tarif XTRA tokomu (Akun → Pengaturan hitungan) di bawah ${decimal(XTRA_ADS_PROMO_PCT)} poin, jadi awalnya tidak dicentang.`}
+        {value !== saved && ' Perubahan ini hanya untuk simulasi, tidak disimpan.'}
+      </InfoTip>
     </div>
   )
 }

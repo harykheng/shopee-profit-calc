@@ -13,6 +13,9 @@ import {
   shopeeCategoryLabel,
   xtraFeeFor,
   xtraRateOf,
+  XTRA_ADS_PROMO_PCT,
+  storeHasAdsPromo,
+  xtraDiscountOf,
 } from '../src/lib/shopeeCategories'
 
 const findXtraCategory = findShopeeCategory // nama lama di tes di bawah
@@ -146,6 +149,27 @@ describe('biaya XTRA', () => {
     expect(xtraRateOf(findXtraCategory('audio-amplifier-mixer'), false, 0.5).rate).toBe(0)
     // Belum dipilih (kelompok E 9%) juga ikut dikurangi: 7,5%.
     expect(xtraRateOf(null, false, 0.015)).toEqual({ rate: 0.075, cap: XTRA_CAP })
+  })
+  it('potongan pengguna iklan di simulasi: selisih toko ≥ 1,5 poin sudah termasuk, tidak dihitung dua kali', () => {
+    expect(XTRA_ADS_PROMO_PCT).toBe(1.5)
+    expect(storeHasAdsPromo(0)).toBe(false)
+    expect(storeHasAdsPromo(0.01)).toBe(false)
+    expect(storeHasAdsPromo(0.015)).toBe(true)
+    expect(storeHasAdsPromo(0.03)).toBe(true)
+    // Selisih 1,5 (dari pesanan asli): tetap 1,5 kalau dicentang, 0 kalau syarat iklan tidak terpenuhi.
+    expect(xtraDiscountOf(0.015, true)).toBe(0.015)
+    expect(xtraDiscountOf(0.015, false)).toBe(0)
+    // Selisih 0: dicentang = 1,5.
+    expect(xtraDiscountOf(0, true)).toBe(0.015)
+    expect(xtraDiscountOf(0, false)).toBe(0)
+    // Selisih lain di luar potongan iklan tetap ikut.
+    expect(xtraDiscountOf(0.03, true)).toBe(0.03)
+    expect(xtraDiscountOf(0.03, false)).toBe(0.015)
+    expect(xtraDiscountOf(0.01, true)).toBe(0.025)
+    expect(xtraDiscountOf(0.01, false)).toBe(0.01)
+    const tubuh = findXtraCategory('perawatan-kecantikan-perawatan-tubuh')
+    expect(xtraRateOf(tubuh, false, xtraDiscountOf(0, true))).toEqual({ rate: 0.075, cap: XTRA_CAP })
+    expect(xtraRateOf(tubuh, false, xtraDiscountOf(0.015, false))).toEqual({ rate: 0.09, cap: XTRA_CAP })
   })
 
   it('ukuran biasa maks Rp60.000, ukuran khusus maks Rp80.000 per barang', () => {

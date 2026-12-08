@@ -639,6 +639,7 @@ hilang.
 | **Kategori produk** | Ketik nama kategori atau jenis produk (mis. *sabun*), lalu pilih. Mengisi biaya admin dan XTRA sekaligus. | belum dipilih |
 | **Biaya admin** | Dropdown: **Ikut kategori** (bisa dipilih setelah Kategori produk diisi), kategori buatan toko, atau **Isi sendiri** (muncul kolom persen, boleh pakai koma, mis. 8,25). | ikut kategori; kategori belum dipilih: Isi sendiri 8,25% |
 | **Ikut Gratis Ongkir XTRA** | Centang kalau produk ikut program ini. Persennya mengikuti **Kategori produk** (lihat [Kategori produk: biaya admin & XTRA](#kategori-produk-biaya-admin--xtra)). Belum dipilih = dihitung seperti Perawatan & Kecantikan (9%, maks Rp60.000). | dicentang, kategori belum dipilih (9%) |
+| **Dapat potongan XTRA pengguna iklan** | Muncul kalau ikut XTRA. Dicentang = syarat iklan Shopee terpenuhi, persen XTRA **1,5 poin lebih rendah** (mis. 9% jadi 7,5%). Hapus centang untuk melihat untung kalau syaratnya tidak terpenuhi (lihat *Dari mana selisih ini?* di [Kategori produk: biaya admin & XTRA](#kategori-produk-biaya-admin--xtra)). Hanya untuk coba-coba, tidak disimpan. Di **Grup iklan** centang ini ada di kotak *Biaya per order*. | dicentang kalau selisih tarif XTRA di Pengaturan hitungan 1,5 poin atau lebih |
 | **Biaya tambahan** | Tombol **+ Tambah biaya lain** untuk biaya di luar daftar ini (mis. komisi affiliate, cashback, biaya layanan). Tiap baris diberi nama dan dipilih **%** (dari harga jual) atau **Rp** (per order). Diingat di browser ini untuk semua produk di toko itu; tidak ikut tombol *Simpan untuk produk ini*. Hanya di simulasi satu produk. | kosong |
 | **Biaya proses pesanan** | Biaya tetap per order dari Shopee | Rp1.250 |
 | **Packaging per order** | Bubble wrap, lakban, kardus, dll. per order | Rp0 |
@@ -763,6 +764,13 @@ batas biaya iklan terkecil supaya syaratnya tetap tercapai. Kotaknya kuning kala
 5%) dan merah kalau di bawah 4%. Ini perkiraan; rumus dan periode penilaian Shopee tidak diketahui, angka resminya
 ada di Seller Centre. File .md Cek cepat juga menulisnya di "Penting dibaca dulu", supaya saran mematikan
 iklan memperhitungkan batas ini.
+
+**Di Simulasi Harga** ada centang **Dapat potongan XTRA pengguna iklan (−1,5 poin)** (Satu produk: di bawah
+*Ikut Gratis Ongkir XTRA*; Grup iklan: di kotak *Biaya per order*). Kalau selisih tarif tokomu 1,5 poin atau
+lebih, centang ini otomatis tercentang, karena selisih itu sudah termasuk potongan iklan (tidak dihitung dua
+kali). Hapus centangnya untuk melihat harga dan target ROAS kalau syarat iklan **tidak** terpenuhi: XTRA naik
+1,5 poin. Toko yang belum dapat potongan bisa mencentangnya untuk melihat untungnya kalau syarat terpenuhi.
+Perubahan centang di Simulasi tidak disimpan; halaman Iklan tetap memakai selisih tersimpan.
 
 **Tidak perlu menghitung sendiri:** kalau laporan penghasilan yang di-upload sudah berisi minimal 3 pesanan
 sejak 1 Des 2026 dari produk yang kategorinya sudah dipilih, aplikasi membandingkan XTRA asli pesanan itu

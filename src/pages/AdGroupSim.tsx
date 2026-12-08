@@ -11,6 +11,7 @@ import { effectiveAdminPct } from '../lib/feeCategories'
 import { adminPctOf, findShopeeCategory, paymentRateOf, type SellerType } from '../lib/shopeeCategories'
 import type { FeeCategory, Product } from '../lib/types'
 import {
+  AdsPromoToggle,
   DEFAULTS,
   DecimalInput,
   Field,
@@ -77,6 +78,9 @@ export function AdGroupSim({
   products,
   categories,
   xtraDiscount,
+  adsPromo,
+  savedAdsPromo,
+  onAdsPromo,
   sellerType,
   targets,
 }: {
@@ -84,8 +88,12 @@ export function AdGroupSim({
   trial: boolean
   products: Product[] | null
   categories: FeeCategory[]
-  /** Selisih tarif XTRA toko dari tabel Shopee (pecahan). */
+  /** Total potongan dari tabel XTRA (pecahan): selisih tarif toko di luar potongan iklan + potongan iklan kalau `adsPromo`. */
   xtraDiscount: number
+  /** Potongan XTRA pengguna iklan (centang di simulasi) dan nilai dari selisih tarif tersimpan. */
+  adsPromo: boolean
+  savedAdsPromo: boolean
+  onAdsPromo: (v: boolean) => void
   /** Jenis penjual toko: tabel admin & Biaya Pembayaran Mall. */
   sellerType: SellerType
   targets: Targets
@@ -318,6 +326,7 @@ export function AdGroupSim({
                   gate={sim.statusOf(simKeyOf(r))}
                   target={target}
                   xtraDiscount={xtraDiscount}
+                  adsPromo={adsPromo}
                   sellerType={sellerType}
                   onChange={(patch) => update(r.key, patch)}
                   onRemove={() => remove(r.key)}
@@ -339,6 +348,7 @@ export function AdGroupSim({
               <Field label="ROAS realistis" hint="ROAS yang biasa didapat di iklan, untuk cek apakah target masuk akal.">
                 <DecimalInput value={realisticRoas} onCommit={setRealisticRoas} ariaLabel="ROAS realistis" />
               </Field>
+              <AdsPromoToggle value={adsPromo} onChange={onAdsPromo} saved={savedAdsPromo} />
             </div>
           </Card>
 
@@ -395,12 +405,14 @@ function GroupRowCard({
   gate,
   target,
   xtraDiscount,
+  adsPromo,
   sellerType,
   onChange,
   onRemove,
 }: {
   row: GroupRow
   xtraDiscount: number
+  adsPromo: boolean
   sellerType: SellerType
   result: { row: ReturnType<typeof simulateAdGroup>['rows'][number]; price: number } | null
   /** Jatah simulasi uji coba untuk produk ini (toko berbayar selalu 'ok'). */
@@ -485,6 +497,7 @@ function GroupRowCard({
           onChange={(xtra) => onChange({ xtra })}
           name={row.name || 'produk baru'}
           discount={xtraDiscount}
+          promo={adsPromo}
           seller={sellerType}
         />
       </div>
